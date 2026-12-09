@@ -1,0 +1,21 @@
+name: ArbitrageOS Observation Desk Web CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  desk-web-verify:
+    name: Syntax & Strict Read-Only Surface Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JS syntax
+        run: node --check desk.js && node --check server.mjs
+      - name: Run read-only isolation tests
+        run: npm test

@@ -1,5 +1,5 @@
 // ============================================================================
-// ArbitrageOS v4.0 — Standalone Read-Only Observation Desk (apps/desk-web)
+// ArbitrageOS v4.0 — Standalone Read-Only Observation Desk (cex-arbitrage-desk-web)
 // Connects EXCLUSIVELY to standalone arb-desk-api (:8081). Zero Admin/Write Code.
 // ============================================================================
 
@@ -12,6 +12,7 @@ if (_searchParams.get('desk_api')) {
 function computeDefaultDeskApiOrigin() {
     const saved = localStorage.getItem('arb_v4_desk_api_origin');
     if (saved) return saved.replace(/\/+$/, '');
+    if (_runtimeCfg.sameOriginProxy) return window.location.origin;
     if (_runtimeCfg.deskApiBase) return String(_runtimeCfg.deskApiBase).replace(/\/+$/, '');
     if (window.location.port === '8081') return window.location.origin;
     return `${window.location.protocol}//${window.location.hostname || '127.0.0.1'}:8081`;

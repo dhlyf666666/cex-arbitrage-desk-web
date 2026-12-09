@@ -1,0 +1,11 @@
+{
+  "name": "cex-arbitrage-desk-web",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "ArbitrageOS Standalone Read-Only Real-Time Observation & Audit Desk Web (:3001 -> arb-desk-api :8081)",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/readonly.test.mjs"
+  }
+}

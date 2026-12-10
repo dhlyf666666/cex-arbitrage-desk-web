@@ -874,7 +874,8 @@ const BUILTIN_ZH_NAMES = {
     'VIP Volume Farming & Zero-Fee Rebalancer': 'VIP 晋升刷量与零费率搬仓策略',
     'Binance Master (Classic)': '币安主账户 (普通分仓)',
     'OKX Institutional UTA': '欧易统一保证金账户 (UTA)',
-    'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)'
+    'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)',
+    'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)'
 };
 
 function localizeName(raw) {
@@ -924,6 +925,7 @@ function localizeTradeSummary(raw) {
         .replace(/\bon Binance\b/gi, '于币安')
         .replace(/\bon OKX\b/gi, '于欧易')
         .replace(/\bon Bybit\b/gi, '于Bybit')
+        .replace(/\bon AstralX\b/gi, '于AstralX')
         .replace(/\bAPR\b/g, '年化')
         .replace(/\bCycle\b/gi, '三角闭环');
 }
@@ -1450,8 +1452,8 @@ const STATIC_TEXT_EN = {
 function applyStaticDomTranslation() {
     document.documentElement.lang = isEn() ? 'en' : 'zh-CN';
     document.title = isEn()
-        ? 'ArbitrageOS v3.0 — Separated Observation Desk & Distributed Worker Fleet Admin Console'
-        : 'ArbitrageOS v3.0 — 前后端分离量化观测端 & 分布式节点调度后台';
+        ? 'ArbitrageOS v4.0 — Read-Only Real-Time Quantitative Observation & Audit Desk'
+        : 'ArbitrageOS v4.0 — 独立只读实时量化行情与收益观测台';
 
     // 1. Translate callout banners cleanly while preserving HTML formatting
     document.querySelectorAll('.help-callout').forEach(el => {

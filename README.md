@@ -26,7 +26,7 @@ Physically isolated in its own Git repository so auditors, LPs, shareholders, ri
 - **10 Apple HIG Real-Time Telemetry Views (`EN / 中文` Bilingual, Light & Dark Modes)**:
   1. **PnL Overview**: Protected Total NAV, net realized profit curve, active strategies, and latest net-positive opportunities.
   2. **Live Arbitrage Signals**: Segmented filters across Spatial, Funding Carry, Triangular, and Dislocation Wick Sniper signals.
-  3. **Multi-Exchange Orderbooks & Funding**: Live Spot & Perp depth + annualized APR ranking across Binance, OKX, and Bybit.
+  3. **Multi-Exchange Orderbooks & Funding**: Live Spot & Perp depth + annualized APR ranking across Binance, OKX, Bybit, and AstralX (OpenAPI V10).
   4. **WS Connections & Bandwidth Governor**: Per-exchange socket shard load & automatic idle-topic bandwidth savings.
   5. **Delta-Neutral Hedged Positions**: Liquidation safety distance, 5-level ADL queue lights, and settled funding yield.
   6. **Execution Blotter & Dust Monitor**: Dual-leg fills, auto-unwinds, triangular graph cycles, and authenticated CSV export.

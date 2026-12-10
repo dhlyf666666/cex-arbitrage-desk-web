@@ -2,12 +2,9 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Observation Desk v4.0 — 独立只读实时行情与收益观测终端</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="/styles.css" />
+    <link rel="stylesheet" href="/styles.css?v=5.5" />
 </head>
 <body>
     <!-- ================= v4.0 Standalone Observation Desk Login Gate ================= -->
@@ -18,29 +15,28 @@
                     <div class="auth-title">ArbitrageOS Desk <span class="brand-version">v4.0</span></div>
                     <div class="auth-subtitle">独立只读实时观测与审计终端 · 物理隔离对接 <code>arb-desk-api (:8081)</code></div>
                 </div>
-                <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn btn-xs" onclick="toggleAdminTheme()">🌓</button>
-                    <button type="button" class="btn btn-xs" onclick="toggleLanguage()">EN/中</button>
+                <div>
+                    <button type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文界面">EN / 中</button>
                 </div>
             </div>
 
-            <div id="login-error" class="auth-error-box hidden"></div>
+            <div id="login-error" class="auth-error-box hidden" role="alert"></div>
 
             <form onsubmit="submitDeskLogin(event)" style="display:flex;flex-direction:column;gap:14px;">
                 <div class="field">
-                    <label>观测员 / 审计员登录账号</label>
+                    <label for="login-username">观测员 / 审计员登录账号</label>
                     <input id="login-username" type="text" autocomplete="username" placeholder="请输入账号 (如 auditor / trader / risk)" required />
                 </div>
                 <div class="field">
-                    <label>登录密码</label>
+                    <label for="login-password">登录密码</label>
                     <input id="login-password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required />
                 </div>
                 <button id="btn-login-submit" type="submit" class="btn btn-primary auth-submit-btn">登录实时观测台</button>
             </form>
 
-            <div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+            <div class="auth-gateway-row">
                 <span class="muted">只读观测网关: <strong id="login-api-label" class="mono">127.0.0.1:8081</strong></span>
-                <button type="button" class="btn btn-xs" onclick="configureDeskApiPrompt()">修改 Desk-API 地址</button>
+                <button type="button" class="btn btn-xs btn-tinted" onclick="configureDeskApiPrompt()">修改 Desk-API 地址…</button>
             </div>
 
             <details class="auth-bootstrap-note">
@@ -55,7 +51,8 @@
 
     <!-- ================= Authenticated Standalone Read-Only Observation Shell ================= -->
     <div id="app-shell" class="app-shell hidden">
-        <aside class="sidebar">
+        <div id="sidebar-scrim" class="sidebar-scrim" onclick="closeMobileSidebar()" aria-hidden="true"></div>
+        <aside id="app-sidebar" class="sidebar glass" aria-label="观测端主导航">
             <div>
                 <div class="sidebar-brand">
                     <div class="brand-title">
@@ -67,69 +64,99 @@
 
                 <div id="nav-desk-menu">
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('dgrp-overview')">
-                            <span data-i18n="dg_overview">总览与机会</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('dgrp-overview', this)">
+                            <span data-i18n="dg_overview">总览与机会</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="dgrp-overview" class="side-nav">
-                            <button class="side-btn active" data-view="desk-overview" onclick="switchView('desk-overview')">
-                                <span data-i18n="d_overview">实时收益总览</span>
+                            <button class="side-btn active" type="button" aria-current="page" data-view="desk-overview" onclick="switchView('desk-overview')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>
+                                    <span data-i18n="d_overview">实时收益总览</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="desk-opportunities" onclick="switchView('desk-opportunities')">
-                                <span data-i18n="d_opps">实时套利机会</span>
+                            <button class="side-btn" type="button" data-view="desk-opportunities" onclick="switchView('desk-opportunities')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+                                    <span data-i18n="d_opps">实时套利机会</span>
+                                </span>
                                 <span id="badge-opps" class="nav-count">0</span>
                             </button>
                         </nav>
                     </div>
 
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('dgrp-market')">
-                            <span data-i18n="dg_market">行情与连接</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('dgrp-market', this)">
+                            <span data-i18n="dg_market">行情与连接</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="dgrp-market" class="side-nav">
-                            <button class="side-btn" data-view="desk-market" onclick="switchView('desk-market')">
-                                <span data-i18n="d_market">实时盘口与费率</span>
+                            <button class="side-btn" type="button" data-view="desk-market" onclick="switchView('desk-market')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                                    <span data-i18n="d_market">实时盘口与费率</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="desk-ws" onclick="switchView('desk-ws')">
-                                <span data-i18n="d_ws">行情连接与流量</span>
+                            <button class="side-btn" type="button" data-view="desk-ws" onclick="switchView('desk-ws')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+                                    <span data-i18n="d_ws">行情连接与流量</span>
+                                </span>
                                 <span id="badge-topics" class="nav-count">0</span>
                             </button>
                         </nav>
                     </div>
 
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('dgrp-trade')">
-                            <span data-i18n="dg_trade">持仓与成交</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('dgrp-trade', this)">
+                            <span data-i18n="dg_trade">持仓与成交</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="dgrp-trade" class="side-nav">
-                            <button class="side-btn" data-view="desk-derivatives" onclick="switchView('desk-derivatives')">
-                                <span data-i18n="d_deriv">期现对冲持仓</span>
+                            <button class="side-btn" type="button" data-view="desk-derivatives" onclick="switchView('desk-derivatives')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+                                    <span data-i18n="d_deriv">期现对冲持仓</span>
+                                </span>
                                 <span id="badge-positions" class="nav-count">0</span>
                             </button>
-                            <button class="side-btn" data-view="desk-oms" onclick="switchView('desk-oms')">
-                                <span data-i18n="d_oms">成交记录与碎币</span>
+                            <button class="side-btn" type="button" data-view="desk-oms" onclick="switchView('desk-oms')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+                                    <span data-i18n="d_oms">成交记录与碎币</span>
+                                </span>
                                 <span id="badge-execs" class="nav-count">0</span>
                             </button>
                         </nav>
                     </div>
 
                     <div class="menu-section">
-                        <button class="menu-group-header" onclick="toggleMenuGroup('dgrp-analytics')">
-                            <span data-i18n="dg_analytics">收益与安全</span><span>▾</span>
+                        <button class="menu-group-header" type="button" aria-expanded="true" onclick="toggleMenuGroup('dgrp-analytics', this)">
+                            <span data-i18n="dg_analytics">收益与安全</span><span aria-hidden="true">▾</span>
                         </button>
                         <nav id="dgrp-analytics" class="side-nav">
-                            <button class="side-btn" data-view="desk-waterfall" onclick="switchView('desk-waterfall')">
-                                <span data-i18n="d_waterfall">收益构成分析</span>
+                            <button class="side-btn" type="button" data-view="desk-waterfall" onclick="switchView('desk-waterfall')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+                                    <span data-i18n="d_waterfall">收益构成分析</span>
+                                </span>
                             </button>
-                            <button class="side-btn" data-view="desk-shields" onclick="switchView('desk-shields')">
-                                <span data-i18n="d_shields">安全保护与告警</span>
+                            <button class="side-btn" type="button" data-view="desk-shields" onclick="switchView('desk-shields')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                                    <span data-i18n="d_shields">安全保护与告警</span>
+                                </span>
                                 <span id="badge-alerts" class="nav-count">0</span>
                             </button>
-                            <button class="side-btn" data-view="desk-fleet" onclick="switchView('desk-fleet')">
-                                <span data-i18n="d_fleet">执行节点集群拓扑</span>
+                            <button class="side-btn" type="button" data-view="desk-fleet" onclick="switchView('desk-fleet')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="6" rx="2"/><rect x="2" y="15" width="20" height="6" rx="2"/><circle cx="6" cy="6" r="1"/><circle cx="6" cy="18" r="1"/></svg>
+                                    <span data-i18n="d_fleet">执行节点集群拓扑</span>
+                                </span>
                                 <span id="badge-workers" class="nav-count">0</span>
                             </button>
-                            <button class="side-btn" data-view="desk-cluster" onclick="switchView('desk-cluster')">
-                                <span data-i18n="d_cluster">单节点分片与并发</span>
+                            <button class="side-btn" type="button" data-view="desk-cluster" onclick="switchView('desk-cluster')">
+                                <span class="side-btn-label">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+                                    <span data-i18n="d_cluster">单节点分片与并发</span>
+                                </span>
                                 <span id="badge-shards" class="nav-count">4</span>
                             </button>
                         </nav>
@@ -140,15 +167,18 @@
             <div class="sidebar-footer">
                 <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · 只读镜像</div>
                 <div>行情省流: <span id="side-ws-saved" class="cyan-text">0%</span></div>
-                <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8081/metrics" target="_blank">/metrics</a></div>
+                <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8081/metrics" target="_blank" rel="noopener noreferrer">/metrics</a></div>
             </div>
         </aside>
 
         <div class="main-area">
-            <header class="topbar">
+            <header class="topbar glass">
                 <div class="gateway-strip">
-                    <span id="badge-ws" class="tag tag-positive"><span class="dot"></span>实时连接正常</span>
-                    <button id="badge-api-origin" type="button" class="tag tag-cyan" style="cursor:pointer;border:none;" onclick="configureDeskApiPrompt()" title="点击配置独立只读后端 arb-desk-api 地址">Desk-API: 127.0.0.1:8081</button>
+                    <button id="btn-sidebar-toggle" type="button" class="sidebar-toggle-btn" onclick="toggleSidebarNav()" aria-label="切换导航栏" title="显示或隐藏导航栏">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                    </button>
+                    <span id="badge-ws" class="tag tag-positive"><span class="dot" aria-hidden="true"></span>实时连接正常</span>
+                    <button id="badge-api-origin" type="button" class="tag tag-cyan" style="cursor:pointer;" onclick="configureDeskApiPrompt()" title="点击配置独立只读后端 arb-desk-api 地址">Desk-API: 127.0.0.1:8081</button>
                     <span class="tag tag-positive">只读观测隔离实例</span>
                     <span id="badge-exec-mode" class="tag tag-cyan">当前模式: 模拟盘</span>
                     <span id="badge-feed-mode" class="tag">行情源: 自动混合</span>
@@ -156,9 +186,8 @@
                 </div>
                 <div class="topbar-controls">
                     <span id="auth-user-pill" class="user-profile-pill">auditor · 只读观察员</span>
-                    <button id="btn-admin-theme" class="btn" onclick="toggleAdminTheme()">深色外观</button>
-                    <button id="btn-lang" class="btn" onclick="toggleLanguage()">EN / 中文</button>
-                    <button class="btn btn-xs btn-danger" onclick="logoutDesk()">退出登录</button>
+                    <button id="btn-lang" type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文">EN / 中文</button>
+                    <button type="button" class="btn btn-xs btn-danger" onclick="logoutDesk()">退出登录</button>
                 </div>
             </header>
 
@@ -166,11 +195,11 @@
                 <div id="adm-breadcrumb-path" class="breadcrumb">实时观测端 / 总览与机会 / 实时收益总览</div>
                 <div class="admin-page-title-row">
                     <div>
-                        <div id="adm-page-title" class="admin-page-title">实时收益总览</div>
-                        <div id="adm-page-desc" class="admin-page-desc">集中查看总资产受保护净值、扣除手续费后的累计落袋净利润、正在运行的套利策略与最新成交信号。</div>
+                        <h1 id="adm-page-title" class="admin-page-title">实时收益总览</h1>
+                        <p id="adm-page-desc" class="admin-page-desc">集中查看总资产受保护净值、扣除手续费后的累计落袋净利润、正在运行的套利策略与最新成交信号。</p>
                     </div>
                     <div class="topbar-controls">
-                        <button class="btn btn-xs" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 6大策略原理说明</button>
+                        <button type="button" class="btn btn-tinted" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 查看 6 大策略原理</button>
                     </div>
                 </div>
             </div>
@@ -303,14 +332,14 @@
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <div class="inline-seg" id="seg-opp-filter">
-                                    <button class="inline-seg-btn active" data-val="all" onclick="setOppFilter('all')">全部机会</button>
-                                    <button class="inline-seg-btn" data-val="spatial" onclick="setOppFilter('spatial')">跨所现货搬砖</button>
-                                    <button class="inline-seg-btn" data-val="funding" onclick="setOppFilter('funding')">期现吃资金费</button>
-                                    <button class="inline-seg-btn" data-val="triangular" onclick="setOppFilter('triangular')">单所三角循环</button>
-                                    <button class="inline-seg-btn" data-val="dislocation" onclick="setOppFilter('dislocation')">插针脱钩狙击</button>
+                                <div class="inline-seg" id="seg-opp-filter" role="group" aria-label="套利机会类型筛选">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setOppFilter('all')">全部机会</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="spatial" onclick="setOppFilter('spatial')">跨所现货搬砖</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="funding" onclick="setOppFilter('funding')">期现吃资金费</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="triangular" onclick="setOppFilter('triangular')">单所三角循环</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="dislocation" onclick="setOppFilter('dislocation')">插针脱钩狙击</button>
                                 </div>
-                                <input id="filter-opp-sym" class="search-input" type="text" placeholder="按币种搜索 (如 BTC、ETH、SOL)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
+                                <input id="filter-opp-sym" class="search-input" type="search" aria-label="按币种搜索套利机会" placeholder="按币种搜索 (如 BTC、ETH、SOL)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
                             </div>
                             <div class="topbar-controls">
                                 <span id="opps-meta" class="panel-meta">0 条</span>
@@ -350,12 +379,12 @@
                         <div class="toolbar">
                             <div class="toolbar-left">
                                 <span class="panel-title" style="margin-right:6px;">各交易所实时买卖盘口对比</span>
-                                <div class="inline-seg" id="seg-book-filter">
-                                    <button class="inline-seg-btn active" data-val="all" onclick="setBookFilter('all')">全部市场</button>
-                                    <button class="inline-seg-btn" data-val="spot" onclick="setBookFilter('spot')">仅看现货</button>
-                                    <button class="inline-seg-btn" data-val="perp" onclick="setBookFilter('perp')">仅看永续合约</button>
+                                <div class="inline-seg" id="seg-book-filter" role="group" aria-label="市场类型筛选">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setBookFilter('all')">全部市场</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="spot" onclick="setBookFilter('spot')">仅看现货</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="perp" onclick="setBookFilter('perp')">仅看永续合约</button>
                                 </div>
-                                <input id="filter-book-sym" class="search-input" type="text" placeholder="搜索币对或交易所 (如 ETH、OKX)..." oninput="if(latestState)renderBooksAndFunding(latestState.books, latestState.funding)" />
+                                <input id="filter-book-sym" class="search-input" type="search" aria-label="搜索币对或交易所" placeholder="搜索币对或交易所 (如 ETH、OKX)..." oninput="if(latestState)renderBooksAndFunding(latestState.books, latestState.funding)" />
                             </div>
                         </div>
                         <div class="panel-body flush table-scroll">
@@ -427,13 +456,13 @@
                         <div class="toolbar">
                             <div class="toolbar-left">
                                 <span class="panel-title" style="margin-right:6px;">历史成交与异常自动平仓对账单</span>
-                                <div class="inline-seg" id="seg-exec-filter">
-                                    <button class="inline-seg-btn active" data-val="all" onclick="setExecFilter('all')">全部记录</button>
-                                    <button class="inline-seg-btn" data-val="filled" onclick="setExecFilter('filled')">双边成功成交</button>
-                                    <button class="inline-seg-btn" data-val="rolled_back" onclick="setExecFilter('rolled_back')">单边失败已自动平仓</button>
+                                <div class="inline-seg" id="seg-exec-filter" role="group" aria-label="成交状态筛选">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setExecFilter('all')">全部记录</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="filled" onclick="setExecFilter('filled')">双边成功成交</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="rolled_back" onclick="setExecFilter('rolled_back')">单边失败已自动平仓</button>
                                 </div>
                             </div>
-                            <button type="button" class="btn btn-xs" onclick="downloadDeskExecutionsCsv()">导出 Excel / CSV 对账单</button>
+                            <button type="button" class="btn btn-xs btn-tinted" onclick="downloadDeskExecutionsCsv()">导出 CSV 对账单</button>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
@@ -487,11 +516,11 @@
                         <div class="panel">
                             <div class="panel-header">
                                 <span class="panel-title">多维净利润贡献榜</span>
-                                <div class="inline-seg" id="seg-attr-dim">
-                                    <button class="inline-seg-btn active" data-val="all" onclick="setAttrDim('all')">全部维度</button>
-                                    <button class="inline-seg-btn" data-val="按套利策略" onclick="setAttrDim('按套利策略')">按策略</button>
-                                    <button class="inline-seg-btn" data-val="按交易币对" onclick="setAttrDim('按交易币对')">按币对</button>
-                                    <button class="inline-seg-btn" data-val="按交易所" onclick="setAttrDim('按交易所')">按交易所</button>
+                                <div class="inline-seg" id="seg-attr-dim" role="group" aria-label="归因维度筛选">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setAttrDim('all')">全部维度</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="按套利策略" onclick="setAttrDim('按套利策略')">按策略</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="按交易币对" onclick="setAttrDim('按交易币对')">按币对</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="按交易所" onclick="setAttrDim('按交易所')">按交易所</button>
                                 </div>
                             </div>
                             <div class="panel-body flush table-scroll">
@@ -667,34 +696,58 @@
                 </section>
             </main>
         </div>
+
+        <!-- 窄屏 (<900px) 底部悬浮 Liquid Glass 标签栏 (tab-bars.md) -->
+        <nav id="mobile-tabbar" class="mobile-tabbar glass" aria-label="快捷分区导航">
+            <button type="button" class="mobile-tab active" aria-current="page" data-mobile-view="desk-overview" onclick="switchView('desk-overview')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/></svg>
+                <span>总览</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-view="desk-opportunities" onclick="switchView('desk-opportunities')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+                <span>机会</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-view="desk-market" onclick="switchView('desk-market')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+                <span>行情</span>
+            </button>
+            <button type="button" class="mobile-tab" data-mobile-view="desk-derivatives" onclick="switchView('desk-derivatives')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/></svg>
+                <span>持仓</span>
+            </button>
+            <button type="button" class="mobile-tab" onclick="openMobileSidebar()" aria-label="展开全部导航目录">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/></svg>
+                <span>目录</span>
+            </button>
+        </nav>
     </div>
 
-    <!-- ================= 弹窗 4：策略详解弹出框（纯大白话讲透怎么赚钱） ================= -->
-    <div id="modal-strategy-guide" class="modal-backdrop">
+    <!-- ================= 弹窗：策略详解弹出框 ================= -->
+    <div id="modal-strategy-guide" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-guide-title">
         <div class="modal-card wide">
-            <div class="modal-header">
+            <div class="modal-header glass">
                 <span id="modal-guide-title">策略详解：这 6 种策略到底是怎么赚钱的？</span>
-                <button class="btn btn-xs" onclick="closeModal('modal-strategy-guide')">✕ 关闭</button>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-strategy-guide')" aria-label="关闭策略详解弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div class="inline-seg" id="modal-seg-strategy-guide">
-                    <button class="inline-seg-btn" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货搬砖</button>
-                    <button class="inline-seg-btn" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 跨所挂单搬砖</button>
-                    <button class="inline-seg-btn" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">3. 期现套利吃利息</button>
-                    <button class="inline-seg-btn" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">4. 单所三角套利</button>
-                    <button class="inline-seg-btn" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">5. 平衡仓位与刷VIP</button>
-                    <button class="inline-seg-btn" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">6. 插针脱钩狙击</button>
+                <div class="inline-seg" id="modal-seg-strategy-guide" role="group" aria-label="选择套利策略类型">
+                    <button type="button" class="inline-seg-btn" aria-pressed="true" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货搬砖</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 跨所挂单搬砖</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">3. 期现套利吃利息</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">4. 单所三角套利</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">5. 平衡仓位与刷VIP</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">6. 插针脱钩狙击</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
-                    <button class="btn btn-primary" onclick="closeModal('modal-strategy-guide')">看明白了，关闭</button>
+                    <button type="button" class="btn btn-primary" onclick="closeModal('modal-strategy-guide')">完成</button>
                 </div>
             </div>
         </div>
     </div>
 
-    <div id="toast" class="toast"></div>
+    <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js"></script>
+    <script src="/desk.js?v=5.5"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@
   "type": "module",
   "description": "ArbitrageOS Standalone Read-Only Real-Time Observation & Audit Desk Web (:3001 -> arb-desk-api :8081)",
   "scripts": {
+    "build": "node scripts/build-static.mjs",
     "start": "node server.mjs",
     "test": "node test/readonly.test.mjs"
   }

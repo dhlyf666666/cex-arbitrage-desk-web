@@ -5,15 +5,47 @@
 
 const _runtimeCfg = (typeof window !== 'undefined' && window.__ARB_DESK_CONFIG__) ? window.__ARB_DESK_CONFIG__ : {};
 const _searchParams = new URLSearchParams(window.location.search);
-if (_searchParams.get('desk_api')) {
-    localStorage.setItem('arb_v4_desk_api_origin', _searchParams.get('desk_api').replace(/\/+$/, ''));
+
+/**
+ * 规范化用户或构建期环境变量输入的只读后端根地址（自动补齐协议并移除末尾 `/api` 或斜杠）。
+ * @param {string} raw 原始后端地址字符串
+ * @returns {string}
+ */
+function normalizeDeskApiOriginInput(raw) {
+    let val = String(raw || '').trim();
+    if (!val) return '';
+    if (!/^https?:\/\//i.test(val)) {
+        const isLocalOrIp = /^(localhost|127\.0\.0\.1|\d{1,3}(?:\.\d{1,3}){3})(:\d+)?(\/|$)/i.test(val);
+        val = `${isLocalOrIp ? 'http' : 'https'}://${val}`;
+    }
+    val = val.replace(/\/+$/, '');
+    if (/\/api$/i.test(val)) {
+        val = val.replace(/\/api$/i, '');
+    }
+    return val;
 }
 
+if (_searchParams.get('desk_api')) {
+    localStorage.setItem('arb_v4_desk_api_origin', normalizeDeskApiOriginInput(_searchParams.get('desk_api')));
+}
+
+/**
+ * 解析当前生效的只读观测网关地址：当 Vercel / Node 环境变量更新并重新部署时自动覆盖历史本地缓存。
+ * @returns {string}
+ */
 function computeDefaultDeskApiOrigin() {
-    const saved = localStorage.getItem('arb_v4_desk_api_origin');
-    if (saved) return saved.replace(/\/+$/, '');
+    const envBase = normalizeDeskApiOriginInput(_runtimeCfg.deskApiBase);
+    const prevEnvBase = localStorage.getItem('arb_v4_desk_env_api_origin') || '';
+    if (envBase && envBase !== prevEnvBase) {
+        localStorage.setItem('arb_v4_desk_env_api_origin', envBase);
+        if (!_searchParams.get('desk_api')) {
+            localStorage.removeItem('arb_v4_desk_api_origin');
+        }
+    }
+    const saved = normalizeDeskApiOriginInput(localStorage.getItem('arb_v4_desk_api_origin'));
+    if (saved) return saved;
     if (_runtimeCfg.sameOriginProxy) return window.location.origin;
-    if (_runtimeCfg.deskApiBase) return String(_runtimeCfg.deskApiBase).replace(/\/+$/, '');
+    if (envBase) return envBase;
     if (window.location.port === '8081') return window.location.origin;
     return `${window.location.protocol}//${window.location.hostname || '127.0.0.1'}:8081`;
 }
@@ -159,7 +191,7 @@ const DESK_PAGE_META_EN = {
     'desk-market': {
         path: 'Observation Desk / Market & Feeds / Orderbooks & Funding',
         title: 'Multi-Exchange Orderbooks & Funding Rates',
-        desc: 'Compare live Spot & Perpetual orderbook depth across Binance, OKX, Bybit, and AstralX, highlighting Cash & Carry yields above 25% APR.'
+        desc: 'Compare live Spot & Perpetual orderbook depth across Binance, OKX, Bybit, AstralX, and Hotcoin, highlighting Cash & Carry yields above 25% APR.'
     },
     'desk-ws': {
         path: 'Observation Desk / Market & Feeds / WS Connections',
@@ -669,7 +701,9 @@ function buildStrategyGuideHtml(archKey) {
 function renderModalStrategyGuide(archKey) {
     activeGuideArch = archKey;
     document.querySelectorAll('#modal-seg-strategy-guide .inline-seg-btn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-arch') === archKey);
+        const isCurrent = b.getAttribute('data-arch') === archKey;
+        b.classList.toggle('active', isCurrent);
+        b.setAttribute('aria-pressed', String(isCurrent));
     });
     const el = document.getElementById('modal-strategy-guide-content');
     if (el) el.innerHTML = buildStrategyGuideHtml(archKey);
@@ -694,12 +728,39 @@ function openStrategyGuideModal(archKey, customTitle) {
     openModal('modal-strategy-guide');
 }
 
+let _toastHideTimer = null;
+
+/**
+ * 将后端接口返回的英文提示与错误消息按当前界面语言本地化为中文。
+ * @param {string} raw 原始提示文本
+ * @returns {string}
+ */
+function localizeToastMessage(raw) {
+    const text = String(raw || '').trim();
+    if (!text || isEn()) return text;
+    if (text === 'Signed out') return '已安全退出登录';
+    if (/^RBAC Denied:/i.test(text)) return '权限不足：只读观测终端不支持该操作';
+    return text;
+}
+
+/**
+ * 在右下角显示悬浮提示胶囊，自动清理前序定时器防止连续提示提前消失。
+ * @param {string} msg 提示文本
+ * @param {boolean} [isError=false] 是否为错误提示
+ */
 function showToast(msg, isError = false) {
     const el = document.getElementById('toast');
     if (!el) return;
-    el.textContent = msg;
-    el.className = isError ? 'toast show error' : 'toast show';
-    setTimeout(() => { el.className = 'toast'; }, 3500);
+    if (_toastHideTimer) {
+        clearTimeout(_toastHideTimer);
+        _toastHideTimer = null;
+    }
+    el.textContent = localizeToastMessage(msg);
+    el.className = isError ? 'toast glass show error' : 'toast glass show';
+    _toastHideTimer = setTimeout(() => {
+        el.className = 'toast glass';
+        _toastHideTimer = null;
+    }, 3500);
 }
 
 function roleDisplayLabel(role) {
@@ -810,7 +871,22 @@ async function submitDeskLogin(ev) {
         ));
     } catch (err) {
         if (errBox) {
-            errBox.textContent = err.message;
+            const rawMsg = String(err?.message || err || '');
+            const isNetErr = /failed to fetch|networkerror|load failed/i.test(rawMsg);
+            const isMixedContent = window.location.protocol === 'https:' && /^http:\/\//i.test(deskApiOrigin);
+            let friendlyMsg = rawMsg;
+            if (isNetErr && isMixedContent) {
+                friendlyMsg = t(
+                    `浏览器安全策略拦截：当前前端为 HTTPS（如 Vercel），无法直连明文 HTTP 后端 (${deskApiOrigin})，请将后端地址配置为 https:// 域名`,
+                    `Mixed Content blocked: HTTPS frontend cannot call plain HTTP backend (${deskApiOrigin}); please configure an https:// backend URL`
+                );
+            } else if (isNetErr) {
+                friendlyMsg = t(
+                    `无法连接只读观测网关 ${deskApiOrigin}（请确认 arb-desk-api 服务已启动且网络可达）`,
+                    `Cannot reach Desk-API ${deskApiOrigin} (verify arb-desk-api is running and reachable)`
+                );
+            }
+            errBox.textContent = friendlyMsg;
             errBox.classList.remove('hidden');
         }
     } finally {
@@ -856,9 +932,59 @@ async function downloadDeskExecutionsCsv() {
     }
 }
 
-function toggleMenuGroup(groupId) {
+/**
+ * 切换侧边栏一级菜单分组展开/收起状态，并同步更新无障碍 aria-expanded 属性。
+ * @param {string} groupId 分组导航容器 DOM ID
+ * @param {HTMLElement} [headerBtn] 触发折叠的分组标题按钮
+ */
+function toggleMenuGroup(groupId, headerBtn) {
     const el = document.getElementById(groupId);
-    if (el) el.classList.toggle('hidden');
+    if (!el) return;
+    const isHidden = el.classList.toggle('hidden');
+    if (headerBtn) {
+        headerBtn.setAttribute('aria-expanded', String(!isHidden));
+    }
+}
+
+/**
+ * 在窄屏 (<900px) 下展开抽屉式完整侧边栏导航。
+ */
+function openMobileSidebar() {
+    const sb = document.getElementById('app-sidebar');
+    const scrim = document.getElementById('sidebar-scrim');
+    if (sb) sb.classList.add('mobile-open');
+    if (scrim) scrim.classList.add('open');
+}
+
+/**
+ * 在窄屏 (<900px) 下收起抽屉式侧边栏导航。
+ */
+function closeMobileSidebar() {
+    const sb = document.getElementById('app-sidebar');
+    const scrim = document.getElementById('sidebar-scrim');
+    if (sb) sb.classList.remove('mobile-open');
+    if (scrim) scrim.classList.remove('open');
+}
+
+/**
+ * 响应式切换侧边栏显示状态：宽屏 (>=900px) 折叠/展开双栏侧边栏，窄屏 (<900px) 滑出/关闭抽屉。
+ */
+function toggleSidebarNav() {
+    if (window.matchMedia('(min-width: 900px)').matches) {
+        const shell = document.getElementById('app-shell');
+        const toggleBtn = document.getElementById('btn-sidebar-toggle');
+        if (shell) {
+            const collapsed = shell.classList.toggle('sidebar-collapsed');
+            if (toggleBtn) toggleBtn.setAttribute('aria-expanded', String(!collapsed));
+        }
+    } else {
+        const sb = document.getElementById('app-sidebar');
+        if (sb && sb.classList.contains('mobile-open')) {
+            closeMobileSidebar();
+        } else {
+            openMobileSidebar();
+        }
+    }
 }
 
 const BUILTIN_ZH_NAMES = {
@@ -875,7 +1001,8 @@ const BUILTIN_ZH_NAMES = {
     'Binance Master (Classic)': '币安主账户 (普通分仓)',
     'OKX Institutional UTA': '欧易统一保证金账户 (UTA)',
     'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)',
-    'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)'
+    'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)',
+    'Hotcoin Global Master': 'Hotcoin 全球主账户'
 };
 
 function localizeName(raw) {
@@ -926,6 +1053,7 @@ function localizeTradeSummary(raw) {
         .replace(/\bon OKX\b/gi, '于欧易')
         .replace(/\bon Bybit\b/gi, '于Bybit')
         .replace(/\bon AstralX\b/gi, '于AstralX')
+        .replace(/\bon Hotcoin\b/gi, '于Hotcoin')
         .replace(/\bAPR\b/g, '年化')
         .replace(/\bCycle\b/gi, '三角闭环');
 }
@@ -1517,17 +1645,19 @@ function applyStaticDomTranslation() {
     }
 }
 
+/**
+ * 应用外观主题：默认严格跟随操作系统 prefers-color-scheme，仅在 URL 显式传入 ?theme=light|dark 预览参数时覆盖。
+ */
 function applyAppearance() {
-    document.documentElement.dataset.theme = adminDarkTheme ? 'dark' : 'light';
-    const btn = document.getElementById('btn-admin-theme');
-    if (btn) {
-        btn.textContent = adminDarkTheme ? t('浅色外观', 'Light Mode') : t('深色外观', 'Dark Mode');
+    const previewTheme = _searchParams.get('theme');
+    if (previewTheme === 'dark' || previewTheme === 'light') {
+        document.documentElement.dataset.theme = previewTheme;
+    } else {
+        delete document.documentElement.dataset.theme;
     }
 }
 
 function toggleAdminTheme() {
-    adminDarkTheme = !adminDarkTheme;
-    localStorage.setItem('arb_desk_dark', String(adminDarkTheme));
     applyAppearance();
 }
 
@@ -1554,14 +1684,26 @@ Object.assign(STATIC_TEXT_EN, {
     '过期时间': 'Expires At',
     '只读观测隔离实例': 'Isolated Read-Only Instance',
     'ⓘ 6大策略原理说明': 'ⓘ 6-Strategy Encyclopedia',
+    'ⓘ 查看 6 大策略原理': 'ⓘ 6-Strategy Guide',
     '导出 Excel / CSV 对账单': 'Export Excel / CSV Blotter',
+    '导出 CSV 对账单': 'Export CSV Blotter',
+    '修改 Desk-API 地址…': 'Configure Desk-API…',
+    '完成': 'Done',
+    '取消': 'Cancel',
+    '总览': 'Overview',
+    '机会': 'Signals',
+    '行情': 'Markets',
+    '持仓': 'Positions',
+    '目录': 'More',
     '集群运行实况与模拟盘演练台（无需切出管理后台即可执行演练与日常运维）': 'Live Cluster Health & Paper-Mode Operations Drill Bar'
 });
 
 
 function setInlineSegActive(containerId, val) {
     document.querySelectorAll(`#${containerId} .inline-seg-btn`).forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-val') === val);
+        const isCurrent = b.getAttribute('data-val') === val;
+        b.classList.toggle('active', isCurrent);
+        b.setAttribute('aria-pressed', String(isCurrent));
     });
 }
 
@@ -1604,9 +1746,27 @@ function switchView(viewId) {
     if (target) target.classList.add('active');
 
     document.querySelectorAll('.side-btn').forEach(b => {
-        b.classList.toggle('active', b.getAttribute('data-view') === viewId);
+        const isCurrent = b.getAttribute('data-view') === viewId;
+        b.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            b.setAttribute('aria-current', 'page');
+        } else {
+            b.removeAttribute('aria-current');
+        }
     });
 
+    document.querySelectorAll('.mobile-tab[data-mobile-view]').forEach(b => {
+        const isCurrent = b.getAttribute('data-mobile-view') === viewId;
+        b.classList.toggle('active', isCurrent);
+        if (isCurrent) {
+            b.setAttribute('aria-current', 'page');
+        } else {
+            b.removeAttribute('aria-current');
+        }
+    });
+
+    closeMobileSidebar();
+    window.scrollTo(0, 0);
     updateDeskHeader(viewId);
     ensureLatestStateParsed();
     if (latestState) {
@@ -1652,14 +1812,32 @@ function applyLanguage() {
     }
 }
 
+/**
+ * 复用 Intl.DateTimeFormat 与按精度缓存的 Intl.NumberFormat 实例，避免高频 WS 推送每帧重复构造格式化器导致主线程卡顿。
+ */
+const _timeFormatter = new Intl.DateTimeFormat(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit'
+});
+const _numFormatterCache = new Map();
+
 function fmtTime(ms) {
     if (!ms) return '--';
-    return new Date(ms).toLocaleTimeString();
+    return _timeFormatter.format(ms);
 }
 
 function fmtNum(v, dp = 2) {
     const n = Number(v || 0);
-    return n.toLocaleString(undefined, { minimumFractionDigits: dp, maximumFractionDigits: dp });
+    let formatter = _numFormatterCache.get(dp);
+    if (!formatter) {
+        formatter = new Intl.NumberFormat(undefined, {
+            minimumFractionDigits: dp,
+            maximumFractionDigits: dp
+        });
+        _numFormatterCache.set(dp, formatter);
+    }
+    return formatter.format(n);
 }
 
 function bpsToPctText(bps) {
@@ -1670,34 +1848,51 @@ function bpsToPctText(bps) {
 // Lightweight DOM diff helpers — skip mutations & layout reflows when content is identical
 function setText(idOrEl, val) {
     const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
-    if (!el) return;
+    if (!el) return false;
     const next = String(val ?? '');
     if (el.textContent !== next) {
         el.textContent = next;
+        return true;
     }
+    return false;
 }
 
 function setClass(idOrEl, cls) {
     const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
     if (el && el.className !== cls) {
         el.className = cls;
+        return true;
     }
+    return false;
 }
 
 function setHtml(idOrEl, html) {
     const el = typeof idOrEl === 'string' ? document.getElementById(idOrEl) : idOrEl;
-    if (!el) return;
+    if (!el) return false;
     if (el._prevHtml !== html) {
         el._prevHtml = html;
         el.innerHTML = html;
+        return true;
     }
+    return false;
 }
 
+/**
+ * 打开指定 Sheet 模态框，遵循 Apple HIG 单层模态规范自动关闭其他已打开的弹窗。
+ * @param {string} id 模态框容器 DOM ID
+ */
 function openModal(id) {
+    document.querySelectorAll('.modal-backdrop.open').forEach(other => {
+        if (other.id !== id) other.classList.remove('open');
+    });
     const el = document.getElementById(id);
     if (el) el.classList.add('open');
 }
 
+/**
+ * 关闭指定 Sheet 模态框。
+ * @param {string} id 模态框容器 DOM ID
+ */
 function closeModal(id) {
     const el = document.getElementById(id);
     if (el) el.classList.remove('open');
@@ -1721,7 +1916,6 @@ function renderGlobalChrome(s) {
     const rk = s.risk || {};
     const sub = s.subscriptions || { bandwidth_saved_pct: 0, active_topics_count: 0 };
 
-    updateApiOriginBadge();
     setText('side-cfg-ver', `v${st.config_version}`);
     setText('side-ws-saved', `${sub.bandwidth_saved_pct}% (${sub.active_topics_count}${t('流', ' streams')})`);
     setText('side-uptime', `${st.uptime_secs}s`);
@@ -2330,14 +2524,23 @@ function flushPendingWsRender() {
 }
 
 function handleScrollActivity() {
-    scrollIdleAtMs = performance.now() + 220;
+    scrollIdleAtMs = Math.max(scrollIdleAtMs, performance.now() + 220);
     if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
     scrollResumeTimer = setTimeout(() => {
         scrollResumeTimer = null;
         flushPendingWsRender();
-    }, 230);
+    }, 240);
 }
 
+// 按下鼠标/触控板期间暂停后台 innerHTML 重建，防止 pointerdown 与 pointerup 之间按钮节点被替换吞掉点击
+window.addEventListener('pointerdown', () => {
+    scrollIdleAtMs = Math.max(scrollIdleAtMs, performance.now() + 320);
+    if (scrollResumeTimer) clearTimeout(scrollResumeTimer);
+    scrollResumeTimer = setTimeout(() => {
+        scrollResumeTimer = null;
+        flushPendingWsRender();
+    }, 340);
+}, { passive: true, capture: true });
 window.addEventListener('scroll', handleScrollActivity, { passive: true, capture: true });
 window.addEventListener('wheel', handleScrollActivity, { passive: true });
 window.addEventListener('touchmove', handleScrollActivity, { passive: true });
@@ -2513,6 +2716,19 @@ async function bootstrapDeskSession() {
 }
 
 window.addEventListener('DOMContentLoaded', async () => {
+    // 支持点击遮罩空白处及按 Escape 键快速退出模态 Sheet 与窄屏抽屉导航
+    document.querySelectorAll('.modal-backdrop').forEach(backdrop => {
+        backdrop.addEventListener('click', e => {
+            if (e.target === backdrop) backdrop.classList.remove('open');
+        });
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+            document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+            closeMobileSidebar();
+        }
+    });
+
     updateApiOriginBadge();
     applyAppearance();
     applyLanguage();

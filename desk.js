@@ -159,7 +159,7 @@ const DESK_PAGE_META_EN = {
     'desk-market': {
         path: 'Observation Desk / Market & Feeds / Orderbooks & Funding',
         title: 'Multi-Exchange Orderbooks & Funding Rates',
-        desc: 'Compare live Spot & Perpetual orderbook depth across Binance, OKX, and Bybit, highlighting Cash & Carry yields above 25% APR.'
+        desc: 'Compare live Spot & Perpetual orderbook depth across Binance, OKX, Bybit, and AstralX, highlighting Cash & Carry yields above 25% APR.'
     },
     'desk-ws': {
         path: 'Observation Desk / Market & Feeds / WS Connections',
@@ -2027,7 +2027,7 @@ function renderBooksAndFunding(books, funding) {
         return instOk && symOk;
     });
 
-    setHtml('books-tbody', filteredBooks.slice(0, 32).map(b => {
+    setHtml('books-tbody', filteredBooks.slice(0, 64).map(b => {
         const bid = b.bids[0]?.price || 0;
         const ask = b.asks[0]?.price || 0;
         const spreadBps = bid > 0 ? (((ask - bid) / bid) * 10000).toFixed(2) : '0.00';

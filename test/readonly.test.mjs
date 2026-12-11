@@ -87,6 +87,7 @@ for (const groupKey of ['dgrp-overview', 'dgrp-portfolio', 'dgrp-markets', 'dgrp
 }
 for (const splitViewId of [
     'view-desk-overview',
+    'view-desk-live-monitor',
     'view-desk-opportunities',
     'view-desk-leaderboard',
     'view-desk-quant',
@@ -96,6 +97,15 @@ for (const splitViewId of [
 ]) {
     assert.ok(html.includes(`id="${splitViewId}"`), `Missing dedicated single-purpose view '${splitViewId}'`);
 }
+assert.ok(
+    html.includes('id="desk-live-cards-grid"')
+        && html.includes('id="modal-desk-live-detail"')
+        && js.includes('function renderDeskLiveMonitor(')
+        && js.includes('function sendWsViewSubscription(')
+        && js.includes("op: 'subscribe'")
+        && js.includes('incoming._partial'),
+    'Missing Observation Desk Live Strategy Monitor view or view-scoped WebSocket subscription'
+);
 assert.ok(
     !html.includes('id="desk-hub-subnav"')
         && html.includes('id="seg-opp-cat"')

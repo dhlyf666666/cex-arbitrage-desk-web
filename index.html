@@ -76,6 +76,10 @@
                             <button type="button" class="nav-sub-btn active" aria-current="page" data-view="desk-overview" onclick="switchView('desk-overview')">
                                 <span data-i18n="dnav_overview">收益总览</span>
                             </button>
+                            <button type="button" class="nav-sub-btn" data-view="desk-live-monitor" onclick="switchView('desk-live-monitor')">
+                                <span data-i18n="dnav_live_monitor">实盘策略实况</span>
+                                <span id="desk-badge-live" class="nav-count">0</span>
+                            </button>
                             <button type="button" class="nav-sub-btn" data-view="desk-opportunities" onclick="switchView('desk-opportunities')">
                                 <span data-i18n="dnav_opportunities">实时机会信号</span>
                                 <span id="badge-opps" class="nav-count">0</span>
@@ -217,6 +221,7 @@
             <main class="workspace">
                 <!-- 1.1 总览与机会 -> 收益总览（清爽 4 卡 + 净值曲线与策略实况） -->
                 <section id="view-desk-overview" class="view-pane active">
+                    <div id="desk-live-jump-banner" class="live-summary-banner" style="display:none;margin-bottom:16px;"></div>
                     <div class="kpi-strip-4">
                         <div class="kpi-card">
                             <div class="kpi-top">
@@ -283,6 +288,7 @@
                         <div class="panel">
                             <div class="panel-header">
                                 <span class="panel-title">运行中的策略实况</span>
+                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-live-monitor')">打开实盘策略实况 →</button>
                             </div>
                             <div class="panel-body flush table-scroll">
                                 <table>
@@ -323,6 +329,85 @@
                                     <div id="desk-hlp-lockup" class="kpi-value">无锁仓</div>
                                     <div id="desk-hlp-lockup-sub" class="kpi-sub">只读展示（人工存取仅限隔离管理后台）</div>
                                 </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 1.1b 总览与机会 -> 实盘策略实况（只读穿透每套实盘策略的节点延迟、盘口差价进度、双所资金与成交流水） -->
+                <section id="view-desk-live-monitor" class="view-pane">
+                    <div style="display:flex;flex-direction:column;gap:20px;">
+                        <div class="kpi-strip-4">
+                            <div class="kpi-card">
+                                <div class="kpi-top">
+                                    <span class="kpi-label">运行中实盘策略</span>
+                                    <span id="desk-lm-mode-tag" class="tag tag-positive">实盘只读</span>
+                                </div>
+                                <div id="desk-lm-count" class="kpi-value">0 套</div>
+                                <div id="desk-lm-node-sub" class="kpi-sub">等待同步执行节点租约...</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">实盘交易所可用资金</span></div>
+                                <div id="desk-lm-equity" class="kpi-value">$0.00</div>
+                                <div id="desk-lm-wallets-sub" class="kpi-sub">按实盘绑定交易所汇总余额</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">实盘成交 / 回滚 / 持仓</span></div>
+                                <div id="desk-lm-trades" class="kpi-value">0 / 0 / 0</div>
+                                <div id="desk-lm-cand-sub" class="kpi-sub">累计扫描双所候选差价 0 次</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">实盘累计扣费净盈亏</span></div>
+                                <div id="desk-lm-pnl" class="kpi-value">+$0.0000</div>
+                                <div id="desk-lm-fees-sub" class="kpi-sub">累计交易所手续费: $0.0000</div>
+                            </div>
+                        </div>
+
+                        <div id="desk-live-cards-grid" class="live-strat-grid"></div>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">实盘对冲持仓明细（只读）</span>
+                                <span id="desk-live-pos-meta" class="panel-meta">0 个在途仓位</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>持仓币对 / 交易所</th>
+                                            <th>多头腿</th>
+                                            <th>空头腿</th>
+                                            <th class="num">名义本金</th>
+                                            <th class="num">已收资金费</th>
+                                            <th class="num">浮动净盈亏</th>
+                                            <th>状态</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="desk-live-positions-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">实盘双边成交与回滚流水（只读）</span>
+                                <span class="panel-meta">仅展示正式实盘与小额试跑策略的真实成交回报</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>成交时间</th>
+                                            <th>归属实盘策略</th>
+                                            <th>双腿成交明细 (交易所 / 方向 / 均价 × 数量)</th>
+                                            <th class="num">双端耗时</th>
+                                            <th class="num">双边手续费</th>
+                                            <th class="num">实收净盈亏</th>
+                                            <th>执行状态</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="desk-live-execs-tbody"></tbody>
+                                </table>
                             </div>
                         </div>
                     </div>
@@ -806,8 +891,19 @@
         </div>
     </div>
 
+    <!-- ================= 只读实盘单策略完整流水 Sheet ================= -->
+    <div id="modal-desk-live-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-desk-live-title">
+        <div class="modal-card wide">
+            <div class="modal-header glass">
+                <span id="modal-desk-live-title">实盘策略详细流水</span>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-desk-live-detail')" aria-label="关闭实盘详情弹窗">关闭</button>
+            </div>
+            <div id="modal-desk-live-body" class="modal-body" style="display:flex;flex-direction:column;gap:16px;"></div>
+        </div>
+    </div>
+
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js?v=6.2"></script>
+    <script src="/desk.js?v=6.3"></script>
 </body>
 </html>

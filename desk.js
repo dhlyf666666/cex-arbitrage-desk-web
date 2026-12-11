@@ -178,7 +178,7 @@ const DESK_PAGE_META = {
     'desk-leaderboard': {
         path: '总览与机会 / 算法对比榜单',
         title: '算法对比榜单',
-        desc: '同台对比 13 套套利与量化算法的机会捕获次数、平均净利与累计理论收益。'
+        desc: '同台对比 14 套套利与量化算法的机会捕获次数、平均净利与累计理论收益。'
     },
     'desk-quant': {
         path: '总览与机会 / 量化验真与模型',
@@ -208,7 +208,7 @@ const DESK_PAGE_META = {
     'desk-market': {
         path: '行情与盘口 / 实时买卖盘口',
         title: '实时买卖盘口',
-        desc: '对比 5 大交易所现货与永续合约买一卖一报价、盘口点差与前档挂单厚度。'
+        desc: '对比 6 大交易所现货与永续合约买一卖一报价、盘口点差与前档挂单厚度。'
     },
     'desk-funding': {
         path: '行情与盘口 / 永续资金费率',
@@ -251,7 +251,7 @@ const DESK_PAGE_META_EN = {
     'desk-leaderboard': {
         path: 'Overview & Alpha / Leaderboard',
         title: 'Algorithm Leaderboard',
-        desc: 'Compare all 13 arbitrage and quant algorithms by signal volume and net edge.'
+        desc: 'Compare all 14 arbitrage and quant algorithms by signal volume and net edge.'
     },
     'desk-quant': {
         path: 'Overview & Alpha / Quant Markout',
@@ -2914,8 +2914,8 @@ function renderAlgorithmLeaderboard(algoStats, opps) {
     const activeAlgos = rows.filter(r => Number(r.opportunities_count || 0) > 0).length;
     const totalHits = rows.reduce((acc, r) => acc + Number(r.opportunities_count || 0), 0);
     setText('algo-leaderboard-meta', t(
-        `已纳入 13 大算法（9 套套利 + 3 套规则量化 + 1 套自进化 GBDT）对比 · 当前 ${activeAlgos} 类算法已捕获共 ${totalHits} 次机会`,
-        `13 Algorithms (9 Arbitrage + 3 Rule Quant + 1 Auto-GBDT) · ${activeAlgos} active captured ${totalHits} signals`
+        `已纳入 14 大算法（9 套套利 + 4 套规则量化 + 1 套自进化 GBDT）对比 · 当前 ${activeAlgos} 类算法已捕获共 ${totalHits} 次机会`,
+        `14 Algorithms (9 Arbitrage + 4 Rule Quant + 1 Auto-GBDT) · ${activeAlgos} active captured ${totalHits} signals`
     ));
 
     setHtml(tb, rows.map((r, idx) => {

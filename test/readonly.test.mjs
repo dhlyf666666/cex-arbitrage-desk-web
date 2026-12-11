@@ -34,8 +34,10 @@ for (const stratKey of [
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }
 assert.ok(
-    html.includes('id="desk-hlp-vault-panel"') && js.includes('function renderDeskHlpVaultSummary('),
-    'Missing read-only HLP Official Vault telemetry panel in desk-web'
+    html.includes('id="desk-hlp-vault-panel"')
+        && js.includes('function renderDeskHlpVaultSummary(')
+        && js.includes('14 大算法'),
+    'Missing read-only HLP Official Vault telemetry panel or 14-algorithm leaderboard copy in desk-web'
 );
 assert.ok(
     html.includes('id="algo-leaderboard-tbody"') && js.includes('function renderAlgorithmLeaderboard('),

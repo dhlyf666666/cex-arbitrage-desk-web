@@ -74,15 +74,30 @@ assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'build-static.mjs')), 'Missin
 assert.ok(!js.includes("_searchParams.get('desk_api')"), 'Must NOT auto-overwrite deskApiOrigin from ?desk_api= query parameter');
 assert.ok(js.includes('function escapeHtml(') && js.includes('/api/desk/auth/ws-ticket'), 'Missing escapeHtml helper or one-time ws-ticket handshake');
 
-// 6. Apple HIG 4-Destination Simplified Architecture & Segmented Sub-Navigation
-for (const hubKey of ['overview', 'signals', 'portfolio', 'markets']) {
-    assert.ok(html.includes(`data-hub="${hubKey}"`), `Missing top-level Apple HIG sidebar hub '${hubKey}'`);
+// 6. Apple HIG 2-Level Accordion Sidebar & Single-Purpose Split Pages (Zero Horizontal Sub-Tab Bars)
+for (const groupKey of ['dgrp-overview', 'dgrp-portfolio', 'dgrp-markets', 'dgrp-system']) {
+    assert.ok(html.includes(`id="${groupKey}"`), `Missing 2-level accordion sidebar group '${groupKey}'`);
+}
+for (const splitViewId of [
+    'view-desk-overview',
+    'view-desk-opportunities',
+    'view-desk-leaderboard',
+    'view-desk-quant',
+    'view-desk-decay',
+    'view-desk-funding',
+    'view-desk-fleet'
+]) {
+    assert.ok(html.includes(`id="${splitViewId}"`), `Missing dedicated single-purpose view '${splitViewId}'`);
 }
 assert.ok(
-    html.includes('id="desk-hub-subnav"')
-        && js.includes('function switchDeskHub(')
-        && js.includes('function renderDeskHubSubnav('),
-    'Missing in-page Apple Segmented Control sub-navigation'
+    !html.includes('id="desk-hub-subnav"')
+        && !html.includes('id="seg-opp-filter"')
+        && !html.includes('id="modal-seg-strategy-guide"')
+        && html.includes('id="select-opp-filter"')
+        && html.includes('id="modal-guide-select"')
+        && js.includes('function toggleSidebarGroup(')
+        && js.includes('DESK_MENU_GROUPS'),
+    'Must use 2-level accordion sidebar and select dropdowns instead of horizontal multi-tab bars'
 );
 
 console.log('[PASS] cex-arbitrage-desk-web strict read-only, 6-strategy deployment guides & physical isolation assertions passed.');

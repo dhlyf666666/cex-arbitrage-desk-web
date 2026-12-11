@@ -25,12 +25,22 @@ function normalizeDeskApiOriginInput(raw) {
     return val;
 }
 
-if (_searchParams.get('desk_api')) {
-    localStorage.setItem('arb_v4_desk_api_origin', normalizeDeskApiOriginInput(_searchParams.get('desk_api')));
+/**
+ * 转义动态展示文本中的 HTML 特殊字符，消除 DOM XSS 注入面。
+ * @param {unknown} raw 原始字符串
+ * @returns {string}
+ */
+function escapeHtml(raw) {
+    return String(raw ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 /**
- * 解析当前生效的只读观测网关地址：当 Vercel / Node 环境变量更新并重新部署时自动覆盖历史本地缓存。
+ * 解析当前生效的只读观测网关地址：禁用 URL 查询参数静默覆盖网关，防止会话令牌外泄。
  * @returns {string}
  */
 function computeDefaultDeskApiOrigin() {
@@ -38,9 +48,7 @@ function computeDefaultDeskApiOrigin() {
     const prevEnvBase = localStorage.getItem('arb_v4_desk_env_api_origin') || '';
     if (envBase && envBase !== prevEnvBase) {
         localStorage.setItem('arb_v4_desk_env_api_origin', envBase);
-        if (!_searchParams.get('desk_api')) {
-            localStorage.removeItem('arb_v4_desk_api_origin');
-        }
+        localStorage.removeItem('arb_v4_desk_api_origin');
     }
     const saved = normalizeDeskApiOriginInput(localStorage.getItem('arb_v4_desk_api_origin'));
     if (saved) return saved;
@@ -102,22 +110,30 @@ function updateApiOriginBadge() {
 function configureDeskApiPrompt() {
     const input = window.prompt(
         t(
-            '配置独立只读后端 arb-desk-api 地址（输入 reset 恢复默认 :8081）：',
-            'Configure standalone read-only arb-desk-api URL (enter "reset" for default :8081):'
+            '配置独立只读后端 arb-desk-api 地址（输入 reset 恢复默认 :8081；切换网关将自动退出当前会话）：',
+            'Configure standalone read-only arb-desk-api URL (enter "reset" for default :8081; switching host clears current session):'
         ),
         deskApiOrigin
     );
     if (!input) return;
     const trimmed = input.trim();
+    const prevOrigin = deskApiOrigin;
     if (trimmed.toLowerCase() === 'reset') {
         localStorage.removeItem('arb_v4_desk_api_origin');
     } else {
-        localStorage.setItem('arb_v4_desk_api_origin', trimmed.replace(/\/+$/, ''));
+        localStorage.setItem('arb_v4_desk_api_origin', normalizeDeskApiOriginInput(trimmed));
     }
     deskApiOrigin = computeDefaultDeskApiOrigin();
     updateApiOriginBadge();
     if (activeWs) {
         try { activeWs.close(); } catch (_) {}
+    }
+    if (deskApiOrigin !== prevOrigin) {
+        sessionToken = '';
+        currentUser = null;
+        localStorage.removeItem(DESK_SESSION_STORAGE_KEY);
+        showLoginGate();
+        return;
     }
     if (sessionToken) {
         bootstrapDeskSession();
@@ -2477,7 +2493,7 @@ function renderDeskClusterView(cl) {
 
     setHtml('desk-sandboxes-tbody', (cl.sandboxes || []).map(sb => `
         <tr>
-            <td><strong>${sb.label}</strong><div class="mono muted" style="font-size:11px;">${sb.strategy_id}</div></td>
+            <td><strong>${escapeHtml(sb.label)}</strong><div class="mono muted" style="font-size:11px;">${escapeHtml(sb.strategy_id)}</div></td>
             <td>${sandboxStatusBadge(sb.status)}</td>
             <td class="num">${fmtNum(sb.evaluations_total, 0)}</td>
             <td class="num ${sb.panics_caught_total > 0 ? 'neg' : 'muted'}"><strong>${sb.panics_caught_total}</strong></td>
@@ -2625,13 +2641,13 @@ function renderDeskFleetView(fl) {
         const stratTags = (n.assigned_instance_ids || []).map(id => {
             const l = leaseByInst.get(id);
             const label = l ? localizeName(l.strategy_name) : id;
-            return `<span class="tag tag-cyan" style="margin:2px;">${label}</span>`;
+            return `<span class="tag tag-cyan" style="margin:2px;">${escapeHtml(label)}</span>`;
         }).join('') || `<span class="muted">${t('空闲待命', 'Standby')}</span>`;
 
         return `<tr>
             <td>
-                <strong class="mono cyan-text">${n.node_id}</strong>
-                <div class="muted" style="font-size:11px;">${n.region} / ${n.zone} · ${n.listen_addr}</div>
+                <strong class="mono cyan-text">${escapeHtml(n.node_id)}</strong>
+                <div class="muted" style="font-size:11px;">${escapeHtml(n.region)} / ${escapeHtml(n.zone)} · ${escapeHtml(n.listen_addr)}</div>
             </td>
             <td>${workerStatusBadge(n.status)}</td>
             <td class="num mono">epoch #${n.lease_epoch}</td>
@@ -2648,13 +2664,27 @@ function renderDeskFleetView(fl) {
     setHtml('desk-fleet-failovers-tbody', renderFailoverRows(fl.recent_failovers));
 }
 
-function connectWebSocket() {
+/**
+ * 先通过 Bearer 鉴权头换取 30 秒一次性临时票据再建立只读观测 WebSocket，避免在 URL 查询串暴露长效会话令牌。
+ * @returns {Promise<void>}
+ */
+async function connectWebSocket() {
     if (wsReconnectTimer) {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
     }
     if (!sessionToken) return;
-    const wsUrl = `${deskApiOrigin.replace(/^http/i, 'ws')}/ws?token=${encodeURIComponent(sessionToken)}`;
+    let queryAuth = `token=${encodeURIComponent(sessionToken)}`;
+    try {
+        const tktRes = await deskFetch('/api/desk/auth/ws-ticket', { method: 'POST' });
+        if (tktRes && tktRes.ticket) {
+            queryAuth = `ticket=${encodeURIComponent(tktRes.ticket)}`;
+        }
+    } catch (_) {
+        // 滚动升级期间若旧网关尚未提供 ws-ticket 接口则平滑回退
+    }
+    if (!sessionToken) return;
+    const wsUrl = `${deskApiOrigin.replace(/^http/i, 'ws')}/ws?${queryAuth}`;
     let ws;
     try {
         ws = new WebSocket(wsUrl);

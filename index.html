@@ -339,6 +339,7 @@
                                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="quant_xs" onclick="setOppFilter('quant_xs')">量化截面多空</button>
                                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="quant_obi" onclick="setOppFilter('quant_obi')">量化盘口反转</button>
                                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="quant_breakout" onclick="setOppFilter('quant_breakout')">量化突破CTA</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="quant_ml" onclick="setOppFilter('quant_ml')">机器学习GBDT</button>
                                 </div>
                                 <input id="filter-opp-sym" class="search-input" type="search" aria-label="按币种搜索套利机会" placeholder="按币种搜索 (如 BTC、SOL、DOGE)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
                             </div>
@@ -747,6 +748,7 @@
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_xs_momentum" onclick="renderModalStrategyGuide('quant_xs_momentum')">11. 量化截面多空</button>
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_obi_reversal" onclick="renderModalStrategyGuide('quant_obi_reversal')">12. 量化盘口反转</button>
                     <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_vol_breakout" onclick="renderModalStrategyGuide('quant_vol_breakout')">13. 量化突破CTA</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="quant_ml_gbdt" onclick="renderModalStrategyGuide('quant_ml_gbdt')">14. 机器学习GBDT</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">

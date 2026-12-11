@@ -1242,6 +1242,11 @@ function roleDisplayLabel(role) {
 }
 
 function showLoginGate(errorMsg = '') {
+    wsPausedByVisibility = false;
+    if (wsVisibilityHibernateTimer) {
+        clearTimeout(wsVisibilityHibernateTimer);
+        wsVisibilityHibernateTimer = null;
+    }
     if (wsReconnectTimer) {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
@@ -2415,6 +2420,9 @@ function updateWsBadgeText() {
     if (wsConnected) {
         badge.className = 'tag tag-positive';
         badge.innerHTML = `<span class="dot"></span>${t('实时连接正常', 'WS Connected')}`;
+    } else if (wsPausedByVisibility) {
+        badge.className = 'tag';
+        badge.innerHTML = `<span class="dot"></span>${t('后台省流休眠', 'Paused (Hidden)')}`;
     } else {
         badge.className = 'tag tag-warning';
         badge.innerHTML = `<span class="dot warn"></span>${t('正在重连...', 'Reconnecting...')}`;
@@ -3490,6 +3498,47 @@ function renderDeskFleetView(fl) {
     setHtml('desk-fleet-failovers-tbody', renderFailoverRows(fl.recent_failovers));
 }
 
+const WS_BG_HIBERNATE_DELAY_MS = 10000;
+let wsPausedByVisibility = false;
+let wsVisibilityHibernateTimer = null;
+
+/**
+ * 标签页切入后台超过 10 秒时自动挂起 WebSocket 推送实现零后台带宽消耗，切回前台时毫秒级无缝恢复并拉取最新快照。
+ */
+function handleDeskVisibilityChange() {
+    if (document.hidden) {
+        if (wsVisibilityHibernateTimer) clearTimeout(wsVisibilityHibernateTimer);
+        wsVisibilityHibernateTimer = setTimeout(() => {
+            wsVisibilityHibernateTimer = null;
+            if (!document.hidden || !sessionToken) return;
+            wsPausedByVisibility = true;
+            if (wsReconnectTimer) {
+                clearTimeout(wsReconnectTimer);
+                wsReconnectTimer = null;
+            }
+            if (activeWs) {
+                const closing = activeWs;
+                activeWs = null;
+                wsConnected = false;
+                try { closing.close(); } catch (_) {}
+            }
+            updateWsBadgeText();
+        }, WS_BG_HIBERNATE_DELAY_MS);
+    } else {
+        if (wsVisibilityHibernateTimer) {
+            clearTimeout(wsVisibilityHibernateTimer);
+            wsVisibilityHibernateTimer = null;
+        }
+        if (wsPausedByVisibility) {
+            wsPausedByVisibility = false;
+            updateWsBadgeText();
+            if (sessionToken && !activeWs) {
+                connectWebSocket();
+            }
+        }
+    }
+}
+
 /**
  * 先通过 Bearer 鉴权头换取 30 秒一次性临时票据再建立只读观测 WebSocket，避免在 URL 查询串暴露长效会话令牌。
  * @returns {Promise<void>}
@@ -3499,7 +3548,7 @@ async function connectWebSocket() {
         clearTimeout(wsReconnectTimer);
         wsReconnectTimer = null;
     }
-    if (!sessionToken) return;
+    if (!sessionToken || wsPausedByVisibility) return;
     let queryAuth = `token=${encodeURIComponent(sessionToken)}`;
     try {
         const tktRes = await deskFetch('/api/desk/auth/ws-ticket', { method: 'POST' });
@@ -3531,7 +3580,7 @@ async function connectWebSocket() {
         if (activeWs === ws) activeWs = null;
         wsConnected = false;
         updateWsBadgeText();
-        if (sessionToken) {
+        if (sessionToken && !wsPausedByVisibility) {
             wsReconnectTimer = setTimeout(connectWebSocket, 1500);
         }
     };
@@ -3590,6 +3639,8 @@ window.addEventListener('DOMContentLoaded', async () => {
             closeMobileSidebar();
         }
     });
+
+    document.addEventListener('visibilitychange', handleDeskVisibilityChange);
 
     updateApiOriginBadge();
     applyAppearance();

@@ -91,13 +91,17 @@ for (const splitViewId of [
 }
 assert.ok(
     !html.includes('id="desk-hub-subnav"')
-        && !html.includes('id="seg-opp-filter"')
-        && !html.includes('id="modal-seg-strategy-guide"')
-        && html.includes('id="select-opp-filter"')
-        && html.includes('id="modal-guide-select"')
+        && html.includes('id="seg-opp-cat"')
+        && html.includes('id="seg-opp-filter"')
+        && html.includes('id="seg-book-filter"')
+        && html.includes('id="seg-exec-filter"')
+        && html.includes('id="seg-attr-dim"')
+        && html.includes('id="modal-guide-cat-tabs"')
+        && html.includes('id="modal-seg-strategy-guide"')
         && js.includes('function toggleSidebarGroup(')
+        && js.includes('OPP_FILTER_GROUPS')
         && js.includes('DESK_MENU_GROUPS'),
-    'Must use 2-level accordion sidebar and select dropdowns instead of horizontal multi-tab bars'
+    'Must use 2-level accordion sidebar for page navigation and 1-click segmented tabs for quick filters'
 );
 
 console.log('[PASS] cex-arbitrage-desk-web strict read-only, 6-strategy deployment guides & physical isolation assertions passed.');

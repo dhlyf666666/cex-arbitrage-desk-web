@@ -1042,14 +1042,97 @@ function buildStrategyGuideHtml(archKey) {
 }
 
 /**
- * 渲染观测台策略原理弹窗并同步下拉选择器当前值。
+ * 策略原理弹窗两级分组 Tab 配置（每组 2~4 个胶囊，一键点选、无需下拉列表且不换行堆叠）。
+ */
+const GUIDE_CATEGORY_GROUPS = {
+    spread: {
+        zh: '跨所价差 (4)',
+        en: 'Cross-Venue Spread (4)',
+        items: [
+            { key: 'spatial_taker_taker', zh: '跨所现货双吃', en: 'Spot Taker-Taker' },
+            { key: 'spatial_maker_taker', zh: '主从挂单对冲', en: 'Maker-Taker' },
+            { key: 'perp_spatial_taker', zh: '双永续价差', en: 'Dual-Perp Spatial' },
+            { key: 'perp_basis_mean_reversion', zh: '永续基差回归', en: 'Perp Z-Score MR' }
+        ]
+    },
+    funding: {
+        zh: '资金费率 (2)',
+        en: 'Funding Carry (2)',
+        items: [
+            { key: 'derivatives_funding_lifecycle', zh: '同所期现吃息', en: 'Spot-Perp Carry' },
+            { key: 'cross_perp_funding_arb', zh: '双永续费率差', en: 'Cross-Perp Funding' }
+        ]
+    },
+    cycle: {
+        zh: '单所与插针 (4)',
+        en: 'Cycle & Sniper (4)',
+        items: [
+            { key: 'auto_graph_triangular', zh: '单所三角套利', en: 'Triangular' },
+            { key: 'stablecoin_bridge_fx', zh: '稳定币桥梁', en: 'Stablecoin FX' },
+            { key: 'dislocation_wick_sniper', zh: '插针脱钩狙击', en: 'Wick Sniper' },
+            { key: 'vip_volume_rebalance_assist', zh: '平衡仓位与VIP', en: 'VIP Rebalance' }
+        ]
+    },
+    quant: {
+        zh: '量化与 AI (4)',
+        en: 'Quant & AI (4)',
+        items: [
+            { key: 'quant_xs_momentum', zh: '量化截面多空', en: 'XS Momentum' },
+            { key: 'quant_obi_reversal', zh: '量化盘口反转', en: 'OBI Reversal' },
+            { key: 'quant_vol_breakout', zh: '量化突破 CTA', en: 'Vol Breakout' },
+            { key: 'quant_ml_gbdt', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' }
+        ]
+    }
+};
+
+/**
+ * 反查指定策略模型归属的大类键名。
+ * @param {string} archKey 策略模型键名
+ * @returns {string}
+ */
+function resolveGuideCategoryKey(archKey) {
+    for (const [catKey, cfg] of Object.entries(GUIDE_CATEGORY_GROUPS)) {
+        if (cfg.items.some(item => item.key === archKey)) {
+            return catKey;
+        }
+    }
+    return 'spread';
+}
+
+/**
+ * 一键切换策略原理弹窗的大类分段 Tab，并默认展示该大类下的首个策略。
+ * @param {string} catKey 大类键名
+ */
+function selectGuideCategoryTab(catKey) {
+    const cfg = GUIDE_CATEGORY_GROUPS[catKey] || GUIDE_CATEGORY_GROUPS.spread;
+    if (cfg.items.length > 0) {
+        renderModalStrategyGuide(cfg.items[0].key);
+    }
+}
+
+/**
+ * 渲染观测台策略原理弹窗及双层一键分段 Tab（4 大类 Tab + 类内 2~4 个策略 Tab）。
  * @param {string} archKey 策略模型键名
  */
 function renderModalStrategyGuide(archKey) {
     activeGuideArch = archKey;
-    const sel = document.getElementById('modal-guide-select');
-    if (sel && sel.value !== archKey) {
-        sel.value = archKey;
+    const activeCat = resolveGuideCategoryKey(archKey);
+    const catBar = document.getElementById('modal-guide-cat-tabs');
+    if (catBar) {
+        catBar.innerHTML = Object.entries(GUIDE_CATEGORY_GROUPS).map(([catKey, cfg]) => {
+            const active = catKey === activeCat;
+            const label = escapeHtml(isEn() ? cfg.en : cfg.zh);
+            return `<button type="button" role="tab" class="inline-seg-btn${active ? ' active' : ''}" aria-selected="${active}" onclick="selectGuideCategoryTab('${catKey}')">${label}</button>`;
+        }).join('');
+    }
+    const subBar = document.getElementById('modal-seg-strategy-guide');
+    const activeCfg = GUIDE_CATEGORY_GROUPS[activeCat] || GUIDE_CATEGORY_GROUPS.spread;
+    if (subBar) {
+        subBar.innerHTML = activeCfg.items.map(item => {
+            const active = item.key === archKey;
+            const label = escapeHtml(isEn() ? item.en : item.zh);
+            return `<button type="button" role="tab" class="inline-seg-btn${active ? ' active' : ''}" aria-selected="${active}" onclick="renderModalStrategyGuide('${item.key}')">${label}</button>`;
+        }).join('');
     }
     const el = document.getElementById('modal-strategy-guide-content');
     if (el) el.innerHTML = buildStrategyGuideHtml(archKey);
@@ -2060,29 +2143,138 @@ function toggleSidebarGroup(groupId) {
 }
 
 /**
- * 同步下拉筛选器值，避免代码触发筛选时下拉框显示滞后。
- * @param {string} selectId 下拉框 DOM ID
- * @param {string} val 选中值
+ * 实时机会信号页两级一键分段 Tab 配置（顶层 5 个大类单行胶囊，选中具体大类时按需展开 2~5 个细分算法胶囊）。
  */
-function syncSelectValue(selectId, val) {
-    const sel = document.getElementById(selectId);
-    if (sel && sel.value !== val) {
-        sel.value = val;
+const OPP_FILTER_GROUPS = {
+    all: { zh: '全部信号', en: 'All Signals', algos: [] },
+    cat_spread: {
+        zh: '跨所价差',
+        en: 'Cross-Venue Spread',
+        algos: [
+            { key: 'cat_spread', zh: '全部跨所价差', en: 'All Spread' },
+            { key: 'perp_spatial', zh: '双永续价差', en: 'Dual-Perp' },
+            { key: 'maker_taker', zh: '主从挂单', en: 'Maker-Taker' },
+            { key: 'basis_mr', zh: '基差回归', en: 'Z-Score MR' },
+            { key: 'spatial_spot', zh: '跨所现货', en: 'Spot Taker' }
+        ]
+    },
+    cat_funding: {
+        zh: '资金费率',
+        en: 'Funding Carry',
+        algos: [
+            { key: 'cat_funding', zh: '全部费率类', en: 'All Funding' },
+            { key: 'cross_funding', zh: '双永续费率差', en: 'Cross-Perp Funding' },
+            { key: 'spot_funding', zh: '同所期现吃息', en: 'Spot-Perp Carry' }
+        ]
+    },
+    cat_cycle: {
+        zh: '单所与插针',
+        en: 'Cycle & Sniper',
+        algos: [
+            { key: 'cat_cycle', zh: '全部环路与插针', en: 'All Cycle & Sniper' },
+            { key: 'stable_bridge', zh: '稳定币桥梁', en: 'Stablecoin FX' },
+            { key: 'triangular', zh: '单所三角', en: 'Triangular' },
+            { key: 'dislocation', zh: '插针狙击', en: 'Wick Sniper' }
+        ]
+    },
+    cat_quant: {
+        zh: '量化与 AI',
+        en: 'Quant & AI',
+        algos: [
+            { key: 'cat_quant', zh: '全部量化与 AI', en: 'All Quant & AI' },
+            { key: 'quant_xs', zh: '截面多空', en: 'XS Momentum' },
+            { key: 'quant_obi', zh: '盘口反转', en: 'OBI Reversal' },
+            { key: 'quant_breakout', zh: '突破 CTA', en: 'Vol Breakout' },
+            { key: 'quant_ml', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' }
+        ]
     }
+};
+
+/**
+ * 反查指定机会筛选键归属的顶层大类键名。
+ * @param {string} filterKey 机会筛选键
+ * @returns {string}
+ */
+function resolveOppCategoryKey(filterKey) {
+    if (!filterKey || filterKey === 'all') return 'all';
+    if (OPP_FILTER_GROUPS[filterKey]) return filterKey;
+    for (const [catKey, cfg] of Object.entries(OPP_FILTER_GROUPS)) {
+        if (cfg.algos.some(a => a.key === filterKey)) {
+            return catKey;
+        }
+    }
+    return 'all';
 }
 
 /**
- * 按算法键名筛选实时机会信号表。
- * @param {string} val 算法标识或 'all'
+ * 判断单条机会信号是否命中当前选中的大类或细分算法筛选键。
+ * @param {string} algoKey 信号归属算法键
+ * @param {string} strategyLower 策略类型小写名
+ * @returns {boolean}
+ */
+function matchesOppFilter(algoKey, strategyLower) {
+    if (oppFilterType === 'all') return true;
+    const catCfg = OPP_FILTER_GROUPS[oppFilterType];
+    if (catCfg && catCfg.algos.length > 0) {
+        return catCfg.algos.some(a => a.key === algoKey);
+    }
+    return algoKey === oppFilterType || strategyLower.includes(oppFilterType);
+}
+
+/**
+ * 渲染实时机会信号页的 5 大类分段 Tab 与按需展开的细分算法分段 Tab。
+ */
+function renderOppFilterTabs() {
+    const activeCat = resolveOppCategoryKey(oppFilterType);
+    const catBar = document.getElementById('seg-opp-cat');
+    if (catBar) {
+        catBar.innerHTML = Object.entries(OPP_FILTER_GROUPS).map(([catKey, cfg]) => {
+            const active = catKey === activeCat;
+            const label = escapeHtml(isEn() ? cfg.en : cfg.zh);
+            return `<button type="button" class="inline-seg-btn${active ? ' active' : ''}" aria-pressed="${active}" onclick="setOppFilter('${catKey}')">${label}</button>`;
+        }).join('');
+    }
+    const subBar = document.getElementById('seg-opp-filter');
+    if (!subBar) return;
+    const catCfg = OPP_FILTER_GROUPS[activeCat];
+    if (!catCfg || catCfg.algos.length === 0) {
+        subBar.classList.add('hidden');
+        subBar.innerHTML = '';
+        return;
+    }
+    subBar.classList.remove('hidden');
+    subBar.innerHTML = catCfg.algos.map(item => {
+        const active = item.key === oppFilterType;
+        const label = escapeHtml(isEn() ? item.en : item.zh);
+        return `<button type="button" class="inline-seg-btn${active ? ' active' : ''}" aria-pressed="${active}" onclick="setOppFilter('${item.key}')">${label}</button>`;
+    }).join('');
+}
+
+/**
+ * 更新页内单行分段控制器（Segmented Control）的选中高亮状态。
+ * @param {string} containerId 分段容器 DOM ID
+ * @param {string} val 选中项 data-val 值
+ */
+function setInlineSegActive(containerId, val) {
+    document.querySelectorAll(`#${containerId} .inline-seg-btn`).forEach(b => {
+        const isCurrent = b.getAttribute('data-val') === val;
+        b.classList.toggle('active', isCurrent);
+        b.setAttribute('aria-pressed', String(isCurrent));
+    });
+}
+
+/**
+ * 按大类或细分算法一键筛选实时机会信号表。
+ * @param {string} val 大类键、算法键或 'all'
  */
 function setOppFilter(val) {
     oppFilterType = val;
-    syncSelectValue('select-opp-filter', val);
+    renderOppFilterTabs();
     if (latestState) renderOpportunities(latestState.recent_opportunities || [], latestState.stats?.opportunities_detected || 0);
 }
 
 /**
- * 从算法对比榜一键跳转至对应算法的实时机会信号单页。
+ * 从算法对比榜一键跳转至对应算法的实时机会信号单页并自动展开对应分类 Tab。
  * @param {string} algoKey 算法标识
  */
 function jumpToAlgoOpportunities(algoKey) {
@@ -2091,32 +2283,32 @@ function jumpToAlgoOpportunities(algoKey) {
 }
 
 /**
- * 按现货或永续市场类型筛选实时买卖盘口表。
+ * 按现货或永续市场类型一键切换实时买卖盘口表分段 Tab。
  * @param {string} val 市场类型标识
  */
 function setBookFilter(val) {
     bookFilterType = val;
-    syncSelectValue('select-book-filter', val);
+    setInlineSegActive('seg-book-filter', val);
     if (latestState) renderBooksAndFunding(latestState.books || [], latestState.funding || []);
 }
 
 /**
- * 按执行结果状态筛选历史成交流水表。
+ * 按执行结果状态一键切换历史成交流水表分段 Tab。
  * @param {string} val 成交状态标识
  */
 function setExecFilter(val) {
     execFilterType = val;
-    syncSelectValue('select-exec-filter', val);
+    setInlineSegActive('seg-exec-filter', val);
     if (latestState) renderOmsAndTriangles(latestState.dust || [], latestState.discovered_triangles || [], latestState.recent_executions || []);
 }
 
 /**
- * 按统计维度筛选收益归因表。
+ * 按统计维度一键切换收益归因表分段 Tab。
  * @param {string} val 归因维度标识
  */
 function setAttrDim(val) {
     attrDimFilter = val;
-    syncSelectValue('select-attr-dim', val);
+    setInlineSegActive('seg-attr-dim', val);
     if (latestState) renderWaterfallAndDecay(latestState.waterfall || {}, latestState.alpha_decay || {});
 }
 
@@ -2211,6 +2403,7 @@ function applyLanguage() {
     applyStaticDomTranslation();
     applyAppearance();
     updateDeskHeader(currentView);
+    renderOppFilterTabs();
     updateDeskUserPill();
     updateWsBadgeText();
     const guideModal = document.getElementById('modal-strategy-guide');
@@ -2712,17 +2905,21 @@ function renderOpportunities(opps, total) {
     setText('opps-meta', t(`累计捕捉 ${total} 次净赚钱机会`, `${total} Profitable Signals Captured`));
     const tb = document.getElementById('opps-tbody');
     if (!tb) return;
+    const catBar = document.getElementById('seg-opp-cat');
+    if (catBar && !catBar.childElementCount) {
+        renderOppFilterTabs();
+    }
     const q = (document.getElementById('filter-opp-sym')?.value || '').trim().toUpperCase();
     const filtered = opps.filter(o => {
         const algoKey = classifyOpportunityAlgoKey(o);
         const sKey = String(o.strategy || '').toLowerCase();
-        const typeOk = oppFilterType === 'all' || algoKey === oppFilterType || sKey.includes(oppFilterType);
+        const typeOk = matchesOppFilter(algoKey, sKey);
         const symOk = !q || String(o.summary || '').toUpperCase().includes(q) || String(o.route_key || '').toUpperCase().includes(q);
         return typeOk && symOk;
     });
 
     if (!filtered.length) {
-        setHtml(tb, `<tr><td colspan="8" class="muted">${t('当前筛选条件下暂无套利信号，可切换上方算法下拉框或清空币种搜索词。', 'No arbitrage signals match the current filter. Try changing the algorithm dropdown or clearing the search filter.')}</td></tr>`);
+        setHtml(tb, `<tr><td colspan="8" class="muted">${t('当前筛选条件下暂无套利信号，可切换上方分类 Tab 或清空币种搜索词。', 'No arbitrage signals match the current filter. Try switching category tabs or clearing the search filter.')}</td></tr>`);
         return;
     }
     setHtml(tb, filtered.slice(0, 45).map(o => `<tr>

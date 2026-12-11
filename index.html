@@ -294,28 +294,16 @@
                     </div>
                 </section>
 
-                <!-- 1.2 总览与机会 -> 实时机会信号（独立单页，下拉筛选替代 14 个挤在一起的 Tab） -->
+                <!-- 1.2 总览与机会 -> 实时机会信号（独立单页，5 大类一键分段 Tab + 按需展开细分算法 Tab） -->
                 <section id="view-desk-opportunities" class="view-pane">
                     <div class="panel">
                         <div class="toolbar">
-                            <div class="toolbar-left">
-                                <select id="select-opp-filter" class="role-select" aria-label="按套利或量化算法筛选" onchange="setOppFilter(this.value)">
-                                    <option value="all">全部 13 套算法信号</option>
-                                    <option value="cross_funding">跨所双永续费率差</option>
-                                    <option value="perp_spatial">跨所双永续价差</option>
-                                    <option value="maker_taker">主从被动挂单对冲</option>
-                                    <option value="basis_mr">跨所永续基差均值回归</option>
-                                    <option value="spatial_spot">跨所现货双边吃单</option>
-                                    <option value="spot_funding">同所期现吃资金费</option>
-                                    <option value="stable_bridge">稳定币桥梁隐含汇率</option>
-                                    <option value="triangular">单所三币种汇率闭环</option>
-                                    <option value="dislocation">主从盘异常插针狙击</option>
-                                    <option value="quant_xs">量化 · 多空截面强弱对冲</option>
-                                    <option value="quant_obi">量化 · 微观盘口失衡反转</option>
-                                    <option value="quant_breakout">量化 · 波动率突破共振 CTA</option>
-                                    <option value="quant_ml">量化 · 机器学习自进化 GBDT</option>
-                                </select>
-                                <input id="filter-opp-sym" class="search-input" type="search" aria-label="按币种搜索套利机会" placeholder="搜索币种 (如 BTC、SOL、DOGE)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
+                            <div style="display:flex;flex-direction:column;gap:8px;min-width:0;">
+                                <div class="toolbar-left">
+                                    <div class="inline-seg" id="seg-opp-cat" role="group" aria-label="机会大类筛选"></div>
+                                    <input id="filter-opp-sym" class="search-input" type="search" aria-label="按币种搜索套利机会" placeholder="搜索币种 (如 BTC、SOL、DOGE)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
+                                </div>
+                                <div class="inline-seg hidden" id="seg-opp-filter" role="group" aria-label="细分算法筛选"></div>
                             </div>
                             <div class="topbar-controls">
                                 <span id="opps-meta" class="panel-meta">0 条</span>
@@ -393,11 +381,11 @@
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <select id="select-book-filter" class="role-select" aria-label="市场类型筛选" onchange="setBookFilter(this.value)">
-                                    <option value="all">全部市场 (现货 + 永续)</option>
-                                    <option value="spot">仅看现货 (Spot)</option>
-                                    <option value="perp">仅看永续合约 (Perp)</option>
-                                </select>
+                                <div class="inline-seg" id="seg-book-filter" role="group" aria-label="市场类型筛选">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setBookFilter('all')">全部市场</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="spot" onclick="setBookFilter('spot')">仅看现货</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="perp" onclick="setBookFilter('perp')">仅看永续合约</button>
+                                </div>
                                 <input id="filter-book-sym" class="search-input" type="search" aria-label="搜索币对或交易所" placeholder="搜索币对或交易所 (如 ETH、OKX)..." oninput="if(latestState)renderBooksAndFunding(latestState.books, latestState.funding)" />
                             </div>
                             <div id="gateway-pills" class="gateway-strip"></div>
@@ -474,11 +462,11 @@
                     <div class="panel">
                         <div class="toolbar">
                             <div class="toolbar-left">
-                                <select id="select-exec-filter" class="role-select" aria-label="成交状态筛选" onchange="setExecFilter(this.value)">
-                                    <option value="all">全部成交与回滚记录</option>
-                                    <option value="filled">仅看双边成功成交</option>
-                                    <option value="rolled_back">仅看单边失败自动平仓</option>
-                                </select>
+                                <div class="inline-seg" id="seg-exec-filter" role="group" aria-label="成交状态筛选">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setExecFilter('all')">全部记录</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="filled" onclick="setExecFilter('filled')">双边成功成交</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="rolled_back" onclick="setExecFilter('rolled_back')">单边失败自动平仓</button>
+                                </div>
                             </div>
                             <button type="button" class="btn btn-xs btn-tinted" onclick="downloadDeskExecutionsCsv()">导出 CSV 对账单</button>
                         </div>
@@ -542,12 +530,12 @@
                     <div class="panel">
                         <div class="toolbar">
                             <span class="panel-title">多维净利润归因榜</span>
-                            <select id="select-attr-dim" class="role-select" aria-label="归因维度筛选" onchange="setAttrDim(this.value)">
-                                <option value="all">全部统计维度</option>
-                                <option value="按套利策略">按套利策略</option>
-                                <option value="按交易币对">按交易币对</option>
-                                <option value="按交易所">按交易所</option>
-                            </select>
+                            <div class="inline-seg" id="seg-attr-dim" role="group" aria-label="归因维度筛选">
+                                <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setAttrDim('all')">全部维度</button>
+                                <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="按套利策略" onclick="setAttrDim('按套利策略')">按策略</button>
+                                <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="按交易币对" onclick="setAttrDim('按交易币对')">按币对</button>
+                                <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="按交易所" onclick="setAttrDim('按交易所')">按交易所</button>
+                            </div>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
@@ -772,24 +760,9 @@
                 <button type="button" class="btn btn-xs" onclick="closeModal('modal-strategy-guide')" aria-label="关闭策略详解弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div class="toolbar-left" style="margin-bottom:4px;">
-                    <label for="modal-guide-select" class="muted">切换查看策略模型：</label>
-                    <select id="modal-guide-select" class="role-select" onchange="renderModalStrategyGuide(this.value)">
-                        <option value="spatial_taker_taker">1. 跨所现货极速搬砖 (Spot Taker-Taker)</option>
-                        <option value="spatial_maker_taker">2. 主从被动挂单对冲 (Maker-Taker)</option>
-                        <option value="perp_spatial_taker">3. 跨所双永续极速价差 (Dual-Perp Spatial)</option>
-                        <option value="perp_basis_mean_reversion">4. 跨所永续基差 Z-Score 均值回归</option>
-                        <option value="derivatives_funding_lifecycle">5. 同所期现吃资金费率 (Spot-Perp Carry)</option>
-                        <option value="cross_perp_funding_arb">6. 跨所双永续资金费率差套利</option>
-                        <option value="auto_graph_triangular">7. 单所三币种循环套利 (Triangular)</option>
-                        <option value="stablecoin_bridge_fx">8. 稳定币桥梁隐含汇率套利 (USDC/FDUSD)</option>
-                        <option value="vip_volume_rebalance_assist">9. 平衡跨所仓位与 VIP 辅助</option>
-                        <option value="dislocation_wick_sniper">10. 主从盘异常插针与脱钩狙击</option>
-                        <option value="quant_xs_momentum">11. [量化] 多空截面强弱对冲</option>
-                        <option value="quant_obi_reversal">12. [量化] 微观盘口失衡与超调反转</option>
-                        <option value="quant_vol_breakout">13. [量化] 波动率通道突破与跨所共振 CTA</option>
-                        <option value="quant_ml_gbdt">14. [量化] 机器学习自进化直方图 GBDT</option>
-                    </select>
+                <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:4px;">
+                    <div class="inline-seg" id="modal-guide-cat-tabs" role="tablist" aria-label="策略大类切换"></div>
+                    <div class="inline-seg" id="modal-seg-strategy-guide" role="tablist" aria-label="具体策略切换"></div>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
@@ -801,6 +774,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js?v=6.1"></script>
+    <script src="/desk.js?v=6.2"></script>
 </body>
 </html>

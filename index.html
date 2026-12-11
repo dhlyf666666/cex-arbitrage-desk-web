@@ -292,6 +292,40 @@
                             </div>
                         </div>
                     </div>
+
+                    <div class="panel" id="desk-hlp-vault-panel">
+                        <div class="panel-header">
+                            <div>
+                                <span class="panel-title">Hyperliquid 官方做市金库只读观测 (HLP Vault)</span>
+                                <span id="desk-hlp-mode" class="tag tag-cyan" style="margin-left:8px;">只读快照</span>
+                            </div>
+                            <span id="desk-hlp-badge" class="tag">无锁仓</span>
+                        </div>
+                        <div class="panel-body">
+                            <div class="kpi-strip-4">
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">实时年化收益率 (APR)</span></div>
+                                    <div id="desk-hlp-apr" class="kpi-value pos">0.00%</div>
+                                    <div id="desk-hlp-addr" class="kpi-sub mono">0xdfc2...e10df303</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">金库总锁仓规模 (TVL)</span></div>
+                                    <div id="desk-hlp-tvl" class="kpi-value">$0</div>
+                                    <div class="kpi-sub">Hyperliquid L1 官方协议做市与清算池</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">已存入金库权益 (USDC)</span></div>
+                                    <div id="desk-hlp-equity" class="kpi-value">$0.00</div>
+                                    <div class="kpi-sub">已计入总资产受保护净值</div>
+                                </div>
+                                <div class="kpi-card">
+                                    <div class="kpi-top"><span class="kpi-label">4 天 (96h) 赎回锁定期</span></div>
+                                    <div id="desk-hlp-lockup" class="kpi-value">无锁仓</div>
+                                    <div id="desk-hlp-lockup-sub" class="kpi-sub">只读展示（人工存取仅限隔离管理后台）</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                 </section>
 
                 <!-- 1.2 总览与机会 -> 实时机会信号（独立单页，5 大类一键分段 Tab + 按需展开细分算法 Tab） -->

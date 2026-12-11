@@ -413,7 +413,8 @@ const ARCH_LABELS = {
     quant_xs_momentum: '量化多空截面强弱对冲',
     quant_obi_reversal: '量化微观盘口失衡反转',
     quant_vol_breakout: '量化波动率突破共振 CTA',
-    quant_ml_gbdt: '量化机器学习自进化 GBDT'
+    quant_ml_gbdt: '量化机器学习自进化 GBDT',
+    quant_hl_cascade: '量化链上强平瀑布与拥挤反转'
 };
 
 const ARCH_LABELS_EN = {
@@ -430,7 +431,8 @@ const ARCH_LABELS_EN = {
     quant_xs_momentum: 'Quant Cross-Sectional L/S Momentum',
     quant_obi_reversal: 'Quant Micro OBI & Z-Score Reversal',
     quant_vol_breakout: 'Quant Volatility Breakout CTA',
-    quant_ml_gbdt: 'Quant Self-Evolving GBDT ML'
+    quant_ml_gbdt: 'Quant Self-Evolving GBDT ML',
+    quant_hl_cascade: 'Quant On-Chain OI Liquidation Cascade'
 };
 
 function archLabel(k) {
@@ -612,6 +614,13 @@ const STRATEGY_GUIDES = {
         example: `自动执行前 70% 训练 → 15m 隔离带 → 后 30% 样本外盲测；盲测扣完手续费与点差仍正收益才允许上线推理。`,
         prepAndParams: `• 全自动闭环运行（训练内存 &lt; 15 MB），每 6 小时滚动重训适应最新行情。`,
         pitfalls: `• 样本未达标或样本外不赚钱时自动拦截静默，绝不裸奔过拟合模型。`
+    },
+    quant_hl_cascade: {
+        title: 'Hyperliquid 链上强平瀑布与多空拥挤反转（链上透明 OI + 预言机溢价）',
+        oneLiner: '读取 Hyperliquid L1 链上公开透明的未平仓合约量（OI）、预言机溢价与 1 小时资金费率，捕捉连环强平出清反弹与高杠杆拥挤衰竭。',
+        example: `当 1 分钟急跌 ≥16 bps 且链上 OI 同步骤降 ≥0.60%（高倍多头已爆仓出清）、L2 买盘前 5 档重新垫厚吸收抛压时触发强平超调回归信号；同步支持 PAXG/USDT（7×24h 黄金）与 HYPE/USDT 跨所汇率折算套利。`,
+        prepAndParams: `• Hyperliquid 账户准备 <strong>USDC</strong>（系统自动按实时 USDC/USDT 汇率折算）；最低扣费净利 <strong>6.0 bps</strong>，深度选 <strong>20 档</strong>。`,
+        pitfalls: `• 严格要求链上 OI 出清与盘口逆向挂单吸收双重确认，杜绝在未爆完的下跌中继盲目接刀。`
     }
 };
 
@@ -785,6 +794,13 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
         example: `Enforces 70% Train -> 15m Embargo -> 30% Blind OOS validation; automatically rejects models with negative post-fee OOS edge.`,
         prepAndParams: `• Zero Python dependencies (&lt;15 MB RAM); automatic 6-hour rolling retrain.`,
         pitfalls: `• Stays silent until blind OOS net edge clears +0.50 bps.`
+    },
+    quant_hl_cascade: {
+        title: 'Hyperliquid On-Chain OI Liquidation Cascade & Crowding Reversal',
+        oneLiner: 'Uses Hyperliquid L1 transparent Open Interest, Oracle Premium, and 1-hour funding rates to capture post-liquidation exhaustion bounces and crowded-leverage unwinds.',
+        example: `Triggers when 1m OI drops >=0.60% alongside >=16 bps price spikes and L2 Top-5 orderbook absorption, normalized across USDC/USDT live FX.`,
+        prepAndParams: `• Hyperliquid <strong>USDC Perp margin</strong>; Min Net Edge <strong>6.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Requires verified OI flush + L2 OBI absorption before entry.`
     }
 };
 
@@ -886,6 +902,13 @@ const STRATEGY_DEPLOY_SPECS = {
         latency: '• <strong>推荐延迟</strong>：<strong>≤ 30~60 ms</strong>。',
         minCapital: '• <strong>建议资金</strong>：<strong>≥ $800 USDT</strong>。',
         defaultCfg: '• <strong>参数</strong>：≥1,200 条首训 ｜ 15m 隔离带 ｜ 样本外净利 <strong>≥ +0.50 bps</strong> 上线。'
+    },
+    quant_hl_cascade: {
+        badge: '链上透明 OI · 强平瀑布捕手',
+        prereq: '• Hyperliquid 账户配置 EIP-712 Agent 交易子私钥（Maker 1.5 bps / Taker 4.5 bps）。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 15~35 ms</strong>（东京节点最佳）。',
+        minCapital: '• <strong>建议资金</strong>：<strong>≥ $800 USDC</strong>。',
+        defaultCfg: '• <strong>参数</strong>：1m 链上 OI 骤降 <strong>≥ 0.60%</strong> + L2 吸收 ｜ 最低净利 <strong>6.0 bps</strong>。'
     }
 };
 
@@ -987,6 +1010,13 @@ const STRATEGY_DEPLOY_SPECS_EN = {
         latency: '• <strong>Target RTT</strong>: <strong>≤ 30~60 ms</strong>.',
         minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
         defaultCfg: '• <strong>Defaults</strong>: Auto-trains at ≥1,200 rows ｜ 15m Embargo ｜ OOS Net Edge <strong>≥ +0.50 bps</strong>.'
+    },
+    quant_hl_cascade: {
+        badge: 'Transparent L1 OI · Cascade Reversal',
+        prereq: '• Hyperliquid EIP-712 Agent Sub-Key (1.5 bps Maker / 4.5 bps Taker).',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 15~35 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDC</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: 1m OI Flush <strong>≥ 0.60%</strong> + OBI5 Absorption ｜ Min Net Edge <strong>6.0 bps</strong>.'
     }
 };
 
@@ -1074,13 +1104,14 @@ const GUIDE_CATEGORY_GROUPS = {
         ]
     },
     quant: {
-        zh: '量化与 AI (4)',
-        en: 'Quant & AI (4)',
+        zh: '量化与 AI (5)',
+        en: 'Quant & AI (5)',
         items: [
             { key: 'quant_xs_momentum', zh: '量化截面多空', en: 'XS Momentum' },
             { key: 'quant_obi_reversal', zh: '量化盘口反转', en: 'OBI Reversal' },
             { key: 'quant_vol_breakout', zh: '量化突破 CTA', en: 'Vol Breakout' },
-            { key: 'quant_ml_gbdt', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' }
+            { key: 'quant_ml_gbdt', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' },
+            { key: 'quant_hl_cascade', zh: '链上强平瀑布', en: 'On-Chain Cascade' }
         ]
     }
 };
@@ -1420,7 +1451,9 @@ const BUILTIN_ZH_NAMES = {
     'OKX Institutional UTA': '欧易统一保证金账户 (UTA)',
     'Bybit Prop Sub-01 (UTA)': 'Bybit 做市子账户 (UTA)',
     'AstralX Prop Master (Cross)': 'AstralX 机构主账户 (全仓)',
-    'Hotcoin Global Master': 'Hotcoin 全球主账户'
+    'Hotcoin Global Master': 'Hotcoin 全球主账户',
+    'Hyperliquid L1 Perp DEX': 'Hyperliquid L1 链上永续主账户',
+    'Quant Hyperliquid On-Chain Liquidation Cascade': '观测-链上强平瀑布与拥挤反转 (Hyperliquid)'
 };
 
 function localizeName(raw) {
@@ -1472,6 +1505,7 @@ function localizeTradeSummary(raw) {
         .replace(/\bon Bybit\b/gi, '于Bybit')
         .replace(/\bon AstralX\b/gi, '于AstralX')
         .replace(/\bon Hotcoin\b/gi, '于Hotcoin')
+        .replace(/\bon Hyperliquid\b/gi, '于Hyperliquid')
         .replace(/\bAPR\b/g, '年化')
         .replace(/\bCycle\b/gi, '三角闭环');
 }
@@ -2185,7 +2219,8 @@ const OPP_FILTER_GROUPS = {
             { key: 'quant_xs', zh: '截面多空', en: 'XS Momentum' },
             { key: 'quant_obi', zh: '盘口反转', en: 'OBI Reversal' },
             { key: 'quant_breakout', zh: '突破 CTA', en: 'Vol Breakout' },
-            { key: 'quant_ml', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' }
+            { key: 'quant_ml', zh: '机器学习 GBDT', en: 'Auto-ML GBDT' },
+            { key: 'quant_hl_cascade', zh: '链上强平瀑布', en: 'On-Chain Cascade' }
         ]
     }
 };
@@ -2567,16 +2602,61 @@ function renderGlobalChrome(s) {
     }
 }
 
+/**
+ * 渲染观测端总览页只读 HLP 官方做市金库收益、TVL 与 96h 锁仓倒计时卡片。
+ * @param {object} hv HLP 金库快照
+ */
+function renderDeskHlpVaultSummary(hv) {
+    if (!hv || !document.getElementById('desk-hlp-vault-panel')) return;
+    const aprNum = Number(hv.apr_pct || 0);
+    const eqNum = Number(hv.deposited_equity_usdc || 0);
+    const remSecs = Math.max(0, Math.floor(Number(hv.remaining_lockup_secs || 0)));
+    const isLive = String(hv.execution_mode_label || '').includes('LIVE');
+
+    setText('desk-hlp-apr', `${aprNum >= 0 ? '+' : ''}${fmtNum(aprNum, 2)}%`);
+    setClass('desk-hlp-apr', `kpi-value ${aprNum >= 0 ? 'pos' : 'neg'}`);
+    const addr = String(hv.vault_address || '');
+    setText('desk-hlp-addr', addr.length > 14 ? `${addr.slice(0, 8)}...${addr.slice(-6)}` : addr);
+    setText('desk-hlp-tvl', `$${fmtNum(hv.tvl_usd || 0, 0)}`);
+    setText('desk-hlp-equity', `$${fmtNum(eqNum, 2)} USDC`);
+    setText('desk-hlp-mode', isLive ? t('L1 实盘只读', 'L1 Live Read-Only') : t('模拟盘只读', 'Paper Read-Only'));
+
+    if (eqNum <= 0) {
+        setText('desk-hlp-badge', t('无持仓', 'No Position'));
+        setClass('desk-hlp-badge', 'tag');
+        setText('desk-hlp-lockup', t('未存入', '0 USDC'));
+    } else if (remSecs > 0) {
+        const hrs = Math.floor(remSecs / 3600);
+        const mins = Math.max(1, Math.floor((remSecs % 3600) / 60));
+        setText('desk-hlp-badge', t('4天锁仓期内', '96h Locked'));
+        setClass('desk-hlp-badge', 'tag tag-warning');
+        setText('desk-hlp-lockup', isEn() ? `${hrs}h ${mins}m` : `剩余 ${hrs}h ${mins}m`);
+    } else {
+        setText('desk-hlp-badge', t('已满96h · 可赎回', 'Unlocked'));
+        setClass('desk-hlp-badge', 'tag tag-positive');
+        setText('desk-hlp-lockup', t('已解锁', 'Unlocked'));
+    }
+}
+
 function renderOverviewKpis(s) {
     const st = s.stats;
     const rk = s.risk;
     const tr = s.treasury;
+    const hlpEq = Number(tr.hlp_vault?.deposited_equity_usdc || 0);
 
     setText('kpi-nav', `$${fmtNum(tr.total_protected_nav_usd, 2)}`);
-    setText('kpi-inflight', t(
-        `账户余额: $${fmtNum(tr.wallet_equity_usd, 0)} · 提币在途: $${fmtNum(tr.in_flight_usd, 0)}`,
-        `Wallet Equity: $${fmtNum(tr.wallet_equity_usd, 0)} · In-Flight: $${fmtNum(tr.in_flight_usd, 0)}`
-    ));
+    setText('kpi-inflight', hlpEq > 0
+        ? t(
+            `账户余额: $${fmtNum(tr.wallet_equity_usd, 0)} · HLP金库: $${fmtNum(hlpEq, 0)} · 在途: $${fmtNum(tr.in_flight_usd, 0)}`,
+            `Wallets: $${fmtNum(tr.wallet_equity_usd, 0)} · HLP Vault: $${fmtNum(hlpEq, 0)} · In-Flight: $${fmtNum(tr.in_flight_usd, 0)}`
+        )
+        : t(
+            `账户余额: $${fmtNum(tr.wallet_equity_usd, 0)} · 提币在途: $${fmtNum(tr.in_flight_usd, 0)}`,
+            `Wallet Equity: $${fmtNum(tr.wallet_equity_usd, 0)} · In-Flight: $${fmtNum(tr.in_flight_usd, 0)}`
+        ));
+    if (tr.hlp_vault) {
+        renderDeskHlpVaultSummary(tr.hlp_vault);
+    }
 
     const pnlVal = Number(st.cumulative_pnl_usd);
     setText('kpi-pnl', `${pnlVal >= 0 ? '+' : ''}$${fmtNum(pnlVal, 4)}`);
@@ -2762,7 +2842,8 @@ const ALGO_META_DICT = {
     quant_xs: { zh: '量化-多空截面强弱对冲', en: 'Quant Cross-Sectional L/S', tag: 'tag-positive' },
     quant_obi: { zh: '量化-微观盘口失衡反转', en: 'Quant Micro OBI Reversal', tag: 'tag-cyan' },
     quant_breakout: { zh: '量化-波动率突破共振 CTA', en: 'Quant Volatility Breakout', tag: 'tag-warning' },
-    quant_ml: { zh: '量化-机器学习自进化 GBDT', en: 'Quant Self-Evolving GBDT', tag: 'tag-positive' }
+    quant_ml: { zh: '量化-机器学习自进化 GBDT', en: 'Quant Self-Evolving GBDT', tag: 'tag-positive' },
+    quant_hl_cascade: { zh: '量化-链上强平瀑布反转', en: 'Quant On-Chain OI Cascade', tag: 'tag-warning' }
 };
 
 function classifyOpportunityAlgoKey(opp) {
@@ -2772,6 +2853,7 @@ function classifyOpportunityAlgoKey(opp) {
     if (rk.startsWith('quant_obi:')) return 'quant_obi';
     if (rk.startsWith('quant_breakout:')) return 'quant_breakout';
     if (rk.startsWith('quant_ml:')) return 'quant_ml';
+    if (rk.startsWith('quant_hl_cascade:')) return 'quant_hl_cascade';
     if (rk.startsWith('maker_taker:')) return 'maker_taker';
     if (rk.startsWith('perp_spatial:')) return 'perp_spatial';
     if (rk.startsWith('basis_mr:')) return 'basis_mr';
@@ -2968,9 +3050,13 @@ function renderBooksAndFunding(books, funding) {
     setHtml('funding-tbody', sortedFunding.map(f => {
         const bps = (Number(f.funding_rate) * 10000).toFixed(2);
         const apr = (Number(f.funding_rate) * 3 * 365 * 100).toFixed(1);
+        const isHl = String(f.exchange || '').toLowerCase() === 'hyperliquid';
+        const exBadge = isHl
+            ? `<span class="tag tag-cyan">HYPERLIQUID · ${t('1h结算', '1h Settle')}</span>`
+            : `<span class="tag">${f.exchange.toUpperCase()}</span>`;
         return `<tr>
             <td class="mono"><strong>${f.symbol}</strong></td>
-            <td><span class="tag">${f.exchange.toUpperCase()}</span></td>
+            <td>${exBadge}</td>
             <td class="num ${bps >= 0 ? 'pos' : 'neg'}">${bps >= 0 ? '+' : ''}${bps} bps</td>
             <td class="num ${apr >= 25 ? 'pos' : ''}"><strong>${apr}%</strong> ${apr >= 25 ? `<span class="tag tag-positive">${t('高息推荐', 'High Yield')}</span>` : ''}</td>
             <td class="num">$${fmtNum(f.mark_price, 2)}</td>

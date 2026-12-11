@@ -314,12 +314,12 @@
                                 <span class="panel-title">最新捕捉到的净赚钱套利信号</span>
                                 <span id="opps-overview-meta" class="panel-meta" style="margin-left:8px;">已自动扣除双边手续费与深度滑点</span>
                             </div>
-                            <button class="btn btn-xs" onclick="switchView('desk-opportunities')">查看全部机会与分类筛选 →</button>
+                            <button class="btn btn-xs" onclick="switchView('desk-opportunities')">查看各算法机会对比榜与全部信号 →</button>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>发现时间</th><th>套利类型</th><th>买卖执行路径</th><th class="num">毛差价</th><th class="num">净赚比例</th><th class="num">建议本金</th><th class="num">预计净赚</th></tr>
+                                    <tr><th>发现时间</th><th>具体套利算法</th><th>买卖执行路径</th><th class="num">毛差价</th><th class="num">净赚比例</th><th class="num">建议本金</th><th class="num">预计净赚</th></tr>
                                 </thead>
                                 <tbody id="opps-preview-tbody"></tbody>
                             </table>
@@ -327,29 +327,60 @@
                     </div>
                 </section>
 
-                <!-- 1.2 总览与机会 -> 实时套利机会 (Dedicated Apple Segmented Filter View) -->
+                <!-- 1.2 总览与机会 -> 实时套利机会 (Dedicated Apple Segmented Filter & Algorithm Leaderboard View) -->
                 <section id="view-desk-opportunities" class="view-pane">
-                    <div class="panel">
-                        <div class="toolbar">
-                            <div class="toolbar-left">
-                                <div class="inline-seg" id="seg-opp-filter" role="group" aria-label="套利机会类型筛选">
-                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setOppFilter('all')">全部机会</button>
-                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="spatial" onclick="setOppFilter('spatial')">跨所现货搬砖</button>
-                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="funding" onclick="setOppFilter('funding')">期现吃资金费</button>
-                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="triangular" onclick="setOppFilter('triangular')">单所三角循环</button>
-                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="dislocation" onclick="setOppFilter('dislocation')">插针脱钩狙击</button>
-                                </div>
-                                <input id="filter-opp-sym" class="search-input" type="search" aria-label="按币种搜索套利机会" placeholder="按币种搜索 (如 BTC、ETH、SOL)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
-                            </div>
-                            <div class="topbar-controls">
-                                <span id="opps-meta" class="panel-meta">0 条</span>
-                                
+                    <div class="panel" id="algo-leaderboard-panel">
+                        <div class="panel-header">
+                            <div>
+                                <span class="panel-title">各算法机会捕获对比榜（实时观测哪类算法机会最多）</span>
+                                <span id="algo-leaderboard-meta" class="panel-meta" style="margin-left:8px;">按真实盘口扣费后净赚钱机会次数降序排名</span>
                             </div>
                         </div>
                         <div class="panel-body flush table-scroll">
                             <table>
                                 <thead>
-                                    <tr><th>发现时间</th><th>套利类型</th><th>买卖执行路径说明</th><th class="num">盘口毛差价</th><th class="num">双边手续费</th><th class="num">扣费净赚比例</th><th class="num">投入本金</th><th class="num">预计落袋净赚</th></tr>
+                                    <tr>
+                                        <th>排名</th>
+                                        <th>量化套利算法</th>
+                                        <th>机会捕获次数与占比</th>
+                                        <th class="num">平均净赚</th>
+                                        <th class="num">最高单笔净赚</th>
+                                        <th class="num">累计理论净利</th>
+                                        <th>最活跃币对</th>
+                                        <th>最近捕获时间</th>
+                                        <th>明细筛选</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="algo-leaderboard-tbody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="toolbar">
+                            <div class="toolbar-left" style="flex-wrap:wrap;gap:8px;">
+                                <div class="inline-seg" id="seg-opp-filter" role="group" aria-label="套利机会算法筛选" style="flex-wrap:wrap;">
+                                    <button type="button" class="inline-seg-btn active" aria-pressed="true" data-val="all" onclick="setOppFilter('all')">全部算法</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="cross_funding" onclick="setOppFilter('cross_funding')">双永续费率差</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="perp_spatial" onclick="setOppFilter('perp_spatial')">双永续价差</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="maker_taker" onclick="setOppFilter('maker_taker')">主从挂单对冲</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="basis_mr" onclick="setOppFilter('basis_mr')">基差均值回归</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="spatial_spot" onclick="setOppFilter('spatial_spot')">跨所现货双吃</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="spot_funding" onclick="setOppFilter('spot_funding')">同所期现吃息</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="stable_bridge" onclick="setOppFilter('stable_bridge')">稳定币桥梁</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="triangular" onclick="setOppFilter('triangular')">单所三角循环</button>
+                                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-val="dislocation" onclick="setOppFilter('dislocation')">插针脱钩狙击</button>
+                                </div>
+                                <input id="filter-opp-sym" class="search-input" type="search" aria-label="按币种搜索套利机会" placeholder="按币种搜索 (如 BTC、SOL、DOGE)..." oninput="if(latestState)renderOpportunities(latestState.recent_opportunities, latestState.stats.opportunities_detected)" />
+                            </div>
+                            <div class="topbar-controls">
+                                <span id="opps-meta" class="panel-meta">0 条</span>
+                            </div>
+                        </div>
+                        <div class="panel-body flush table-scroll">
+                            <table>
+                                <thead>
+                                    <tr><th>发现时间</th><th>具体套利算法</th><th>买卖执行路径说明</th><th class="num">盘口毛差价</th><th class="num">双边手续费</th><th class="num">扣费净赚比例</th><th class="num">投入本金</th><th class="num">预计落袋净赚</th></tr>
                                 </thead>
                                 <tbody id="opps-tbody"></tbody>
                             </table>
@@ -730,13 +761,17 @@
                 <button type="button" class="btn btn-xs" onclick="closeModal('modal-strategy-guide')" aria-label="关闭策略详解弹窗">取消</button>
             </div>
             <div class="modal-body">
-                <div class="inline-seg" id="modal-seg-strategy-guide" role="group" aria-label="选择套利策略类型">
-                    <button type="button" class="inline-seg-btn" aria-pressed="true" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货搬砖</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 跨所挂单搬砖</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">3. 期现套利吃利息</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">4. 单所三角套利</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">5. 平衡仓位与刷VIP</button>
-                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">6. 插针脱钩狙击</button>
+                <div class="inline-seg" id="modal-seg-strategy-guide" role="group" aria-label="选择套利策略类型" style="flex-wrap:wrap;">
+                    <button type="button" class="inline-seg-btn" aria-pressed="true" data-arch="spatial_taker_taker" onclick="renderModalStrategyGuide('spatial_taker_taker')">1. 跨所现货双吃</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="spatial_maker_taker" onclick="renderModalStrategyGuide('spatial_maker_taker')">2. 主从挂单对冲</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="perp_spatial_taker" onclick="renderModalStrategyGuide('perp_spatial_taker')">3. 双永续极速价差</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="perp_basis_mean_reversion" onclick="renderModalStrategyGuide('perp_basis_mean_reversion')">4. 永续基差回归</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="derivatives_funding_lifecycle" onclick="renderModalStrategyGuide('derivatives_funding_lifecycle')">5. 同所期现吃息</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="cross_perp_funding_arb" onclick="renderModalStrategyGuide('cross_perp_funding_arb')">6. 双永续费率差</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="auto_graph_triangular" onclick="renderModalStrategyGuide('auto_graph_triangular')">7. 单所三角套利</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="stablecoin_bridge_fx" onclick="renderModalStrategyGuide('stablecoin_bridge_fx')">8. 稳定币桥梁</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="vip_volume_rebalance_assist" onclick="renderModalStrategyGuide('vip_volume_rebalance_assist')">9. 平衡仓位与VIP</button>
+                    <button type="button" class="inline-seg-btn" aria-pressed="false" data-arch="dislocation_wick_sniper" onclick="renderModalStrategyGuide('dislocation_wick_sniper')">10. 插针脱钩狙击</button>
                 </div>
                 <div id="modal-strategy-guide-content" style="display:flex;flex-direction:column;gap:14px;"></div>
                 <div class="form-actions">
@@ -748,6 +783,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js?v=5.5"></script>
+    <script src="/desk.js?v=5.6"></script>
 </body>
 </html>

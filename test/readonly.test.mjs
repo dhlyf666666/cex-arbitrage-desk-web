@@ -13,17 +13,25 @@ assert.ok(html.includes('id="view-desk-overview"'), 'Missing desk-overview view'
 assert.ok(html.includes('id="view-desk-fleet"'), 'Missing desk-fleet view');
 assert.ok(js.includes('/api/desk/auth/login'), 'Must authenticate against standalone arb-desk-api');
 
-// 2. Must contain complete bilingual 6-strategy production deployment specs
+// 2. Must contain complete bilingual 10-strategy production deployment specs & 9-algorithm opportunity leaderboard
 for (const stratKey of [
     'spatial_taker_taker',
     'spatial_maker_taker',
+    'perp_spatial_taker',
+    'perp_basis_mean_reversion',
     'derivatives_funding_lifecycle',
+    'cross_perp_funding_arb',
     'auto_graph_triangular',
+    'stablecoin_bridge_fx',
     'vip_volume_rebalance_assist',
     'dislocation_wick_sniper'
 ]) {
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }
+assert.ok(
+    html.includes('id="algo-leaderboard-tbody"') && js.includes('function renderAlgorithmLeaderboard('),
+    'Missing per-algorithm opportunity leaderboard in desk-web'
+);
 assert.ok(js.includes('STRATEGY_DEPLOY_SPECS') && js.includes('STRATEGY_DEPLOY_SPECS_EN'), 'Missing bilingual production deployment specs');
 assert.ok(js.includes('guide-specs-panel'), 'Missing strategy deployment specs panel renderer');
 

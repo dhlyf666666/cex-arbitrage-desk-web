@@ -140,144 +140,181 @@ function configureDeskApiPrompt() {
     }
 }
 
+const DESK_HUBS = {
+    overview: {
+        defaultView: 'desk-overview',
+        segments: [
+            { view: 'desk-overview', zh: '收益总览', en: 'Overview' }
+        ]
+    },
+    signals: {
+        defaultView: 'desk-opportunities',
+        segments: [
+            { view: 'desk-opportunities', zh: '机会与榜单', en: 'Signals & Leaderboard' }
+        ]
+    },
+    portfolio: {
+        defaultView: 'desk-derivatives',
+        segments: [
+            { view: 'desk-derivatives', zh: '对冲持仓', en: 'Positions' },
+            { view: 'desk-oms', zh: '成交流水', en: 'Trades & Dust' },
+            { view: 'desk-waterfall', zh: '收益与衰减', en: 'PnL & Decay' }
+        ]
+    },
+    markets: {
+        defaultView: 'desk-market',
+        segments: [
+            { view: 'desk-market', zh: '盘口与费率', en: 'Books & Funding' },
+            { view: 'desk-shields', zh: '安全与告警', en: 'Shields & Alerts' },
+            { view: 'desk-fleet', zh: '执行节点', en: 'Workers' },
+            { view: 'desk-ws', zh: '行情连接', en: 'WS Feeds' },
+            { view: 'desk-cluster', zh: '分片并发', en: 'Shards' }
+        ]
+    }
+};
+
+const _lastDeskViewByHub = {};
+
+/**
+ * 根据观测端子视图标识反查其所属的 4 大顶级分区。
+ * @param {string} viewId 子视图标识
+ * @returns {string}
+ */
+function resolveDeskHubForView(viewId) {
+    for (const [hubKey, cfg] of Object.entries(DESK_HUBS)) {
+        if (cfg.segments.some(seg => seg.view === viewId)) {
+            return hubKey;
+        }
+    }
+    return 'overview';
+}
+
 const DESK_PAGE_META = {
     'desk-overview': {
-        path: '实时观测端 / 总览与机会 / 实时收益总览',
-        title: '实时收益总览',
-        desc: '集中查看总资产受保护净值、扣除手续费后的累计落袋净利润、正在运行的套利策略与最新赚钱信号。'
+        path: '实时观测台 / 收益总览',
+        title: '收益总览',
+        desc: '总资产受保护净值、扣费后累计落袋净利润与活跃策略实况。'
     },
     'desk-opportunities': {
-        path: '实时观测端 / 总览与机会 / 实时套利机会',
-        title: '实时套利机会中心',
-        desc: '展示系统自动扣除双边手续费与盘口深度滑点后仍能净赚钱的实时信号，支持按套利类型与币种筛选。'
+        path: '实时观测台 / 机会与榜单',
+        title: '机会与算法对比榜',
+        desc: '12 套套利与量化算法机会排名，以及扣除双边手续费与滑点后的实时信号流。'
     },
     'desk-market': {
-        path: '实时观测端 / 行情与连接 / 实时盘口与费率',
-        title: '实时盘口与资金费率对比',
-        desc: '对比各交易所现货与永续合约的实时买卖盘口深度，并高亮年化超过 25% 的期现吃资金费率机会。'
+        path: '实时观测台 / 行情与系统 / 盘口与费率',
+        title: '盘口与资金费率',
+        desc: '对比 5 大交易所现货与永续实时买卖深度，高亮年化 > 25% 期现收息机会。'
     },
     'desk-ws': {
-        path: '实时观测端 / 行情与连接 / 行情连接与流量',
-        title: '行情连接分片与自动省流监控',
-        desc: '监控各交易所 WebSocket 实时连接负载，系统会自动退订未启用币对以节省带宽并防交易所封禁 IP。'
+        path: '实时观测台 / 行情与系统 / 行情连接',
+        title: '行情连接与省流',
+        desc: '查看各交易所 WebSocket 分片负载与闲置频道自动退订状态。'
     },
     'desk-derivatives': {
-        path: '实时观测端 / 持仓与成交 / 期现对冲持仓',
-        title: '期现对冲收息持仓监控',
-        desc: '实时跟踪「买现货 + 空等量合约」仓位的强平安全距离、ADL 减仓队列灯号与已结算的资金费利息。'
+        path: '实时观测台 / 持仓与成交 / 对冲持仓',
+        title: '期现对冲持仓',
+        desc: '跟踪期现对冲仓位的强平安全距离、ADL 指示灯与累计已收利息。'
     },
     'desk-oms': {
-        path: '实时观测端 / 持仓与成交 / 成交记录与碎币',
-        title: '历史成交对账与零散碎币归集',
-        desc: '按成交状态筛选历史交易与单边异常自动平仓明细，支持导出 CSV 对账单及一键将碎币换回 USDT。'
+        path: '实时观测台 / 持仓与成交 / 成交流水',
+        title: '成交流水与对账',
+        desc: '按成交状态筛选双边成交与单边自动平仓明细，支持导出 CSV 对账单。'
     },
     'desk-waterfall': {
-        path: '实时观测端 / 收益与安全 / 收益构成分析',
-        title: '收益与成本构成账单分析',
-        desc: '清晰拆解毛差价、资金费、挂单返佣等收入来源与手续费、滑点损耗，并统计 50 毫秒差价存活率。'
+        path: '实时观测台 / 持仓与成交 / 收益与衰减',
+        title: '收益构成与衰减',
+        desc: '拆解毛差价、资金费、返佣与手续费损耗，并展示 50ms / 150ms 差价存活率。'
     },
     'desk-shields': {
-        path: '实时观测端 / 收益与安全 / 安全保护与告警',
-        title: '极端行情安全保护盾与告警中心',
-        desc: '全天候监控暂停充提假差价陷阱、稳定币暴跌脱锚与单所故障自动隔离状态，查阅风控自动拒单原因。'
+        path: '实时观测台 / 行情与系统 / 安全与告警',
+        title: '安全保护盾与告警',
+        desc: '监控假差价拦截、稳定币锚定与交易所故障隔离状态，查阅拒单与告警历史。'
     },
     'desk-fleet': {
-        path: '实时观测端 / 收益与安全 / 执行节点集群拓扑',
-        title: 'v3.0 分布式执行节点集群拓扑与租约监控',
-        desc: '通过只读 Desk-API 实时监控各机房 arb-worker 执行节点心跳、交易所 RTT 延迟、防脑裂租约 Epoch、切分敞口配额与自动故障漂移流水。'
+        path: '实时观测台 / 行情与系统 / 执行节点',
+        title: '执行节点集群',
+        desc: '只读观测各机房 arb-worker 心跳、交易所热连接延迟与防脑裂租约代次。'
     },
     'desk-cluster': {
-        path: '实时观测端 / 收益与安全 / 单节点分片与并发',
-        title: '单节点内部多核分片与高并发实时负载监控',
-        desc: '实时观测节点内四大解耦运行平面、O(1) 币对倒排索引裁剪率、洪峰背压旧行情合并数、单策略崩溃沙箱与异步 WAL 落盘流水线。'
+        path: '实时观测台 / 行情与系统 / 分片并发',
+        title: '单节点分片并发',
+        desc: '观测节点内一致性哈希分片吞吐、旧行情覆盖合并与单策略崩溃沙箱耗时。'
     },
 };
 
 const DESK_PAGE_META_EN = {
     'desk-overview': {
-        path: 'Observation Desk / Overview & Signals / PnL Overview',
-        title: 'Real-Time PnL Overview',
-        desc: 'Unified view of Protected Total NAV, net realized profit after dual-leg fees, active strategy instances, and live executable arbitrage signals.'
+        path: 'Observation Desk / Overview',
+        title: 'PnL Overview',
+        desc: 'Protected Total NAV, net realized profit after fees, and active strategies.'
     },
     'desk-opportunities': {
-        path: 'Observation Desk / Overview & Signals / Live Opportunities',
-        title: 'Live Arbitrage Opportunities',
-        desc: 'Real-time profitable signals after deducting dual-leg exchange fees and L2 orderbook slippage, filterable by strategy archetype and pair.'
+        path: 'Observation Desk / Signals',
+        title: 'Signals & Leaderboard',
+        desc: '12-algorithm comparison leaderboard and real-time post-fee profitable signals.'
     },
     'desk-market': {
-        path: 'Observation Desk / Market & Feeds / Orderbooks & Funding',
-        title: 'Multi-Exchange Orderbooks & Funding Rates',
-        desc: 'Compare live Spot & Perpetual orderbook depth across Binance, OKX, Bybit, AstralX, and Hotcoin, highlighting Cash & Carry yields above 25% APR.'
+        path: 'Observation Desk / Markets & System / Books & Funding',
+        title: 'Orderbooks & Funding',
+        desc: 'Live Spot & Perp depth across 5 exchanges with >25% APR funding highlights.'
     },
     'desk-ws': {
-        path: 'Observation Desk / Market & Feeds / WS Connections',
-        title: 'WebSocket Shards & Bandwidth Governor',
-        desc: 'Monitor per-exchange WebSocket connection shards; idle pairs are automatically unsubscribed to save bandwidth and prevent IP bans.'
+        path: 'Observation Desk / Markets & System / WS Feeds',
+        title: 'WebSocket Feeds',
+        desc: 'Per-exchange WebSocket shard utilization and automatic idle-topic pruning.'
     },
     'desk-derivatives': {
-        path: 'Observation Desk / Positions & Trades / Hedged Positions',
-        title: 'Delta-Neutral Hedged Positions',
-        desc: 'Track Long-Spot + Short-1x-Perp positions, liquidation safety buffers, 5-level ADL queue indicators, and settled funding yield.'
+        path: 'Observation Desk / Portfolio / Positions',
+        title: 'Hedged Positions',
+        desc: 'Delta-neutral liquidation buffers, ADL indicators, and settled funding yield.'
     },
     'desk-oms': {
-        path: 'Observation Desk / Positions & Trades / Trade Blotter & Dust',
-        title: 'Execution Blotter & Residual Dust Sweeper',
-        desc: 'Audit dual-leg fills and automatic single-leg unwinds, export CSV blotters, and sweep fractional coin dust back into USDT.'
+        path: 'Observation Desk / Portfolio / Trades & Dust',
+        title: 'Execution Blotter',
+        desc: 'Audit dual-leg fills and automatic single-leg unwinds with CSV export.'
     },
     'desk-waterfall': {
-        path: 'Observation Desk / Analytics & Safety / PnL Breakdown',
-        title: 'PnL Waterfall Attribution & Alpha Decay',
-        desc: 'Decompose gross spread, funding yield, and Maker rebates against Taker fees & slippage, plus 50ms/150ms spread survival benchmarks.'
+        path: 'Observation Desk / Portfolio / PnL & Decay',
+        title: 'PnL & Alpha Decay',
+        desc: 'Revenue vs. fee waterfall attribution and 50ms/150ms spread survival probes.'
     },
     'desk-shields': {
-        path: 'Observation Desk / Analytics & Safety / Safety Shields & Alerts',
-        title: 'Black-Swan Defense Shields & Alert Center',
-        desc: '24/7 active guards against suspended-wallet fake-spread traps, stablecoin depegs, and single-venue outages, plus risk rejection logs.'
+        path: 'Observation Desk / Markets & System / Shields & Alerts',
+        title: 'Shields & Alerts',
+        desc: 'Fake-spread traps, stablecoin peg guards, venue fault isolation, and alert logs.'
     },
     'desk-fleet': {
-        path: 'Observation Desk / Analytics & Safety / Execution Worker Fleet',
-        title: 'v3.0 Distributed Execution Worker Fleet & Fencing Leases',
-        desc: 'Read-only Desk-API telemetry of registered arb-worker nodes across regions, venue RTT probes, split-brain fencing epochs, sliced risk quotas, and failover audit events.'
+        path: 'Observation Desk / Markets & System / Workers',
+        title: 'Execution Workers',
+        desc: 'Read-only telemetry of arb-worker nodes, warm Keep-Alive RTTs, and lease epochs.'
     },
     'desk-cluster': {
-        path: 'Observation Desk / Analytics & Safety / Intra-Node Shards & Load',
-        title: 'Intra-Node Multi-Core Shards & Concurrency Telemetry',
-        desc: 'Monitor per-worker decoupled runtime planes, O(1) inverted symbol index pruning, latest-tick conflation backpressure, strategy sandboxes, and async WAL pipelines.'
+        path: 'Observation Desk / Markets & System / Shards',
+        title: 'Intra-Node Shards',
+        desc: 'Consistent-hash shard throughput, tick conflation, and strategy sandbox latencies.'
     },
 };
 
 const I18N = {
     zh: {
-        dg_overview: '总览与机会',
-        d_overview: '实时收益总览',
-        d_opps: '实时套利机会',
-        dg_market: '行情与连接',
-        d_market: '实时盘口与费率',
-        d_ws: '行情连接与流量',
-        dg_trade: '持仓与成交',
-        d_deriv: '期现对冲持仓',
-        d_oms: '成交记录与碎币',
-        dg_analytics: '收益与安全',
-        d_waterfall: '收益构成分析',
-        d_shields: '安全保护与告警',
-        d_fleet: '执行节点集群拓扑',
-        d_cluster: '单节点分片与并发'
+        dhub_overview: '收益总览',
+        dhub_signals: '机会与榜单',
+        dhub_portfolio: '持仓与成交',
+        dhub_markets: '行情与系统',
+        mdhub_overview: '总览',
+        mdhub_signals: '机会',
+        mdhub_portfolio: '持仓',
+        mdhub_markets: '行情'
     },
     en: {
-        dg_overview: 'Overview & Signals',
-        d_overview: 'PnL Overview',
-        d_opps: 'Live Opportunities',
-        dg_market: 'Market & Feeds',
-        d_market: 'Orderbooks & Funding',
-        d_ws: 'WS Connections',
-        dg_trade: 'Positions & Trades',
-        d_deriv: 'Hedged Positions',
-        d_oms: 'Trade Blotter & Dust',
-        dg_analytics: 'Analytics & Safety',
-        d_waterfall: 'PnL Breakdown',
-        d_shields: 'Safety Shields & Alerts',
-        d_fleet: 'Worker Fleet Topology',
-        d_cluster: 'Intra-Node Shards'
+        dhub_overview: 'Overview',
+        dhub_signals: 'Signals',
+        dhub_portfolio: 'Portfolio',
+        dhub_markets: 'Markets & Ops',
+        mdhub_overview: 'Overview',
+        mdhub_signals: 'Signals',
+        mdhub_portfolio: 'Portfolio',
+        mdhub_markets: 'Markets'
     }
 };
 
@@ -327,7 +364,10 @@ const ARCH_LABELS = {
     auto_graph_triangular: '单交易所三角循环套利',
     stablecoin_bridge_fx: '稳定币桥梁隐含汇率套利',
     vip_volume_rebalance_assist: 'VIP 刷量与零费率搬仓',
-    dislocation_wick_sniper: '主从盘插针脱钩狙击套利'
+    dislocation_wick_sniper: '主从盘插针脱钩狙击套利',
+    quant_xs_momentum: '量化多空截面强弱对冲',
+    quant_obi_reversal: '量化微观盘口失衡反转',
+    quant_vol_breakout: '量化波动率突破共振 CTA'
 };
 
 const ARCH_LABELS_EN = {
@@ -340,7 +380,10 @@ const ARCH_LABELS_EN = {
     auto_graph_triangular: 'Single-Venue Triangular Cycle',
     stablecoin_bridge_fx: 'Stablecoin Bridge Implied FX',
     vip_volume_rebalance_assist: 'Zero-Fee Rebalance & VIP Assist',
-    dislocation_wick_sniper: 'Anchor-Target Dislocation & Wick Sniper'
+    dislocation_wick_sniper: 'Anchor-Target Dislocation & Wick Sniper',
+    quant_xs_momentum: 'Quant Cross-Sectional L/S Momentum',
+    quant_obi_reversal: 'Quant Micro OBI & Z-Score Reversal',
+    quant_vol_breakout: 'Quant Volatility Breakout CTA'
 };
 
 function archLabel(k) {
@@ -494,6 +537,27 @@ const STRATEGY_GUIDES = {
         example: `普通三角套利（USDT→BTC→ETH→USDT）要交 3 份高额现货吃单费（共约 30 bps）；而<strong>稳定币桥梁环（USDT → USDC/FDUSD → SOL → USDT）</strong>中，稳定币兑换腿手续费仅 <strong>0 ~ 1 bps</strong>，总摩擦立降三分之一以上！当行情剧烈波动时，<code>SOL/USDC</code> 盘口往往比 <code>SOL/USDT</code> 慢半拍，系统瞬间在单所内闭环换回更多 USDT。`,
         prepAndParams: `• <strong>资金准备</strong>：单家主流交易所（首选 <strong>币安 / OKX / Bybit</strong>）现货账户放 <strong>纯 USDT</strong>。<br/>• <strong>建议参数</strong>：最低净利 <strong>1.0 ~ 2.0 bps</strong>，单笔 <strong>$500 ~ $1,500</strong>。`,
         pitfalls: `• 系统内置稳定币脱锚护盾（USDC/FDUSD 偏离 $1.00 超过安全阈值时自动熔断），避免稳定币本身剧烈脱锚风险。`
+    },
+    quant_xs_momentum: {
+        title: '量化多空截面强弱对冲（做多最强逼空币 + 做空最弱拥挤币）',
+        oneLiner: '结合风险调整动量、前 10 档盘口支撑与资金费率拥挤度对全市场永续合约实时打分，等市值做多最强币、做空最弱币，剥离大盘涨跌风险。',
+        example: `同时做多 $500 强势负费率合约 + 做空 $500 弱势高费率合约，纯赚强弱分化收益，完全不受 VIP0 费率掣肘。`,
+        prepAndParams: `• 永续合约账户放 <strong>纯 USDT</strong>；最低预期净利 <strong>8.0 bps</strong>，深度选 <strong>20 档</strong>。`,
+        pitfalls: `• 系统自动在 15 分钟窗口后按真实盘口与双边手续费验真模拟胜率。`
+    },
+    quant_obi_reversal: {
+        title: '量化微观盘口失衡与短时超调反转（OBI + Z-Score 均值回归）',
+        oneLiner: '捕捉 5 分钟 Z-Score ≥ 2.15 短时极端偏离且 L2 前 10 档逆向挂单墙显著吸收抛压的均值回归脉冲。',
+        example: `1 分钟急跌超调后底部买墙厚度达卖盘 2 倍以上且微价格上翘时触发超跌回归信号。`,
+        prepAndParams: `• 永续合约账户放 <strong>纯 USDT</strong>；最低扣费净利 <strong>6.0 bps</strong>，深度选 <strong>20 档</strong>。`,
+        pitfalls: `• 严格要求 OBI 与微价格反向吸收确认，杜绝盲目接飞刀。`
+    },
+    quant_vol_breakout: {
+        title: '量化波动率通道突破与跨所共振 CTA（顺势趋势跟踪）',
+        oneLiner: '突破 15 分钟高低波动率通道且多交易所共振、盘口顺向推力确认、资金费率未过热时顺势开仓。',
+        example: `捕捉横盘蓄势后的主升/主跌突破波段，单笔空间大，天然覆盖普通账户手续费。`,
+        prepAndParams: `• 永续合约账户放 <strong>纯 USDT</strong>；最低扣费净利 <strong>8.0 bps</strong>，深度选 <strong>20 档</strong>。`,
+        pitfalls: `• 趋势策略依靠高盈亏比获利，建议与截面多空或费率吃息组合运行。`
     }
 };
 
@@ -639,6 +703,27 @@ Using <strong>Dual-Anchor Consensus</strong>, the sniper verifies global fair va
         example: `Replaces one expensive crypto leg with a 0~1 bps stablecoin FX leg (USDT -> USDC/FDUSD -> Asset -> USDT), lowering 3-leg fee friction by 35%+.`,
         prepAndParams: `• Pure <strong>USDT Spot balance</strong> on Binance, OKX, or Bybit; Min Net Profit <strong>1.0 ~ 2.0 bps</strong>.`,
         pitfalls: `• Protected automatically by the built-in Stablecoin Depeg Shield.`
+    },
+    quant_xs_momentum: {
+        title: 'Quant Cross-Sectional Long/Short Momentum Basket',
+        oneLiner: 'Pairs equal-notional Long Strongest + Short Weakest Perp contracts scored by risk-adjusted momentum, L2 support, and funding crowding.',
+        example: `Neutralizes BTC market swings while harvesting cross-coin dispersion that easily beats VIP0 fees.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>8.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Verified automatically against live 15m post-fee orderbook markouts.`
+    },
+    quant_obi_reversal: {
+        title: 'Quant Microstructure OBI & Z-Score Reversal',
+        oneLiner: 'Captures Z-Score >= 2.15 short-term extremes confirmed by L2 Top-10 liquidity absorption.',
+        example: `Enters mean-reversion Perp trades after sharp spikes when orderbook imbalance flips >= 24%.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>6.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Mandatory OBI + Microprice confirmation blocks catching unabsorbed crashes.`
+    },
+    quant_vol_breakout: {
+        title: 'Quant 15m Volatility Breakout & Consensus CTA',
+        oneLiner: 'Enters directional Perp trends on 15m channel breakouts confirmed by 2x volatility thrust and uncrowded funding.',
+        example: `Targets multi-tens-of-bps trend bursts where VIP0 fees are a minor fraction of gross edge.`,
+        prepAndParams: `• Pure <strong>USDT Perp margin</strong>; Min Net Edge <strong>8.0 bps</strong>; Depth <strong>L2 Top-20</strong>.`,
+        pitfalls: `• Combine with market-neutral carry strategies for smooth portfolio equity.`
     }
 };
 
@@ -712,6 +797,27 @@ const STRATEGY_DEPLOY_SPECS = {
         latency: '• <strong>推荐延迟</strong>：<strong>≤ 5~15 ms</strong>（同机房捕捉稳定币计价盘滞后）。',
         minCapital: '• <strong>建议启动总资金</strong>：<strong>≥ $800 纯 USDT</strong>。',
         defaultCfg: '• <strong>推荐参数</strong>：深度 <strong>5 档 (L2Top5)</strong> ｜ 最低净利 <strong>1.0 ~ 1.5 bps</strong> ｜ 单笔 <strong>$1,000</strong>。'
+    },
+    quant_xs_momentum: {
+        badge: '市场中性量化 · 无视 VIP0 手续费',
+        prereq: '• 永续合约账户放 <strong>纯 USDT</strong>，自动跨 24+ 币种截面打分并采集列式特征。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 50~100 ms</strong>。',
+        minCapital: '• <strong>建议资金</strong>：<strong>≥ $1,000 USDT</strong>。',
+        defaultCfg: '• <strong>参数</strong>：深度 <strong>20 档</strong> ｜ 最低净利 <strong>8.0 bps</strong>。'
+    },
+    quant_obi_reversal: {
+        badge: '微观盘口量化 · 5分钟超调回归',
+        prereq: '• 永续合约账户放 <strong>纯 USDT</strong>，基于实时 20 档盘口失衡度。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 15~35 ms</strong>。',
+        minCapital: '• <strong>建议资金</strong>：<strong>≥ $800 USDT</strong>。',
+        defaultCfg: '• <strong>参数</strong>：Z-Score <strong>≥ 2.15</strong> + OBI10 <strong>≥ 0.24</strong> ｜ 最低净利 <strong>6.0 bps</strong>。'
+    },
+    quant_vol_breakout: {
+        badge: '趋势突破 CTA · 高盈亏比波段',
+        prereq: '• 永续合约账户放 <strong>纯 USDT</strong>，无需 VIP 费率优惠。',
+        latency: '• <strong>推荐延迟</strong>：<strong>≤ 30~60 ms</strong>。',
+        minCapital: '• <strong>建议资金</strong>：<strong>≥ $800 USDT</strong>。',
+        defaultCfg: '• <strong>参数</strong>：15m 通道突破 + 2x 波动率扩张 ｜ 最低净利 <strong>8.0 bps</strong>。'
     }
 };
 
@@ -785,6 +891,27 @@ const STRATEGY_DEPLOY_SPECS_EN = {
         latency: '• <strong>Target RTT</strong>: <strong>≤ 5~15 ms</strong>.',
         minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
         defaultCfg: '• <strong>Defaults</strong>: Depth <strong>L2 Top-5</strong> ｜ Min Net Profit <strong>1.0 ~ 1.5 bps</strong>.'
+    },
+    quant_xs_momentum: {
+        badge: 'Market-Neutral Quant · VIP0 Friendly',
+        prereq: '• Pure <strong>USDT Perp margin</strong> across active pairs.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 50~100 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $1,000 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Depth <strong>L2 Top-20</strong> ｜ Min Net Edge <strong>8.0 bps</strong>.'
+    },
+    quant_obi_reversal: {
+        badge: 'Microstructure Quant · OBI + Z-Score',
+        prereq: '• Pure <strong>USDT Perp margin</strong> with L2 Top-20 depth.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 15~35 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: Z-Score <strong>≥ 2.15</strong> + OBI10 <strong>≥ 0.24</strong> ｜ Min Net Edge <strong>6.0 bps</strong>.'
+    },
+    quant_vol_breakout: {
+        badge: 'Directional CTA · High Reward/Risk',
+        prereq: '• Pure <strong>USDT Perp margin</strong>.',
+        latency: '• <strong>Target RTT</strong>: <strong>≤ 30~60 ms</strong>.',
+        minCapital: '• <strong>Recommended Capital</strong>: <strong>≥ $800 USDT</strong>.',
+        defaultCfg: '• <strong>Defaults</strong>: 15m Channel Breakout ｜ Min Net Edge <strong>8.0 bps</strong>.'
     }
 };
 
@@ -1070,20 +1197,6 @@ async function downloadDeskExecutionsCsv() {
         showToast(t('已导出最新成交对账单 CSV', 'Exported execution blotter CSV'));
     } catch (e) {
         showToast(e.message, true);
-    }
-}
-
-/**
- * 切换侧边栏一级菜单分组展开/收起状态，并同步更新无障碍 aria-expanded 属性。
- * @param {string} groupId 分组导航容器 DOM ID
- * @param {HTMLElement} [headerBtn] 触发折叠的分组标题按钮
- */
-function toggleMenuGroup(groupId, headerBtn) {
-    const el = document.getElementById(groupId);
-    if (!el) return;
-    const isHidden = el.classList.toggle('hidden');
-    if (headerBtn) {
-        headerBtn.setAttribute('aria-expanded', String(!isHidden));
     }
 }
 
@@ -1826,6 +1939,9 @@ Object.assign(STATIC_TEXT_EN, {
     '只读观测隔离实例': 'Isolated Read-Only Instance',
     'ⓘ 6大策略原理说明': 'ⓘ 6-Strategy Encyclopedia',
     'ⓘ 查看 6 大策略原理': 'ⓘ 6-Strategy Guide',
+    'ⓘ 策略原理': 'ⓘ Strategy Guide',
+    '零散碎币余额与单所三角闭环明细': 'Residual Dust Balances & Single-Venue Triangular Cycles',
+    '规则量化到期实盘验真 & 列式 Parquet 特征采集进度': 'Quant Markout Verification & Columnar Parquet Collector',
     '导出 Excel / CSV 对账单': 'Export Excel / CSV Blotter',
     '导出 CSV 对账单': 'Export CSV Blotter',
     '修改 Desk-API 地址…': 'Configure Desk-API…',
@@ -1838,6 +1954,48 @@ Object.assign(STATIC_TEXT_EN, {
     '目录': 'More',
     '集群运行实况与模拟盘演练台（无需切出管理后台即可执行演练与日常运维）': 'Live Cluster Health & Paper-Mode Operations Drill Bar'
 });
+
+/**
+ * 关闭顶栏展开的账号与网关选项下拉菜单。
+ */
+function closeTopbarMenus() {
+    document.querySelectorAll('.topbar-menu[open]').forEach(el => el.removeAttribute('open'));
+}
+
+/**
+ * 渲染观测端当前顶级分区下的页内 Apple Segmented Control 二级胶囊切换条（单子页分区自动隐藏）。
+ * @param {string} viewId 当前激活的子视图标识
+ */
+function renderDeskHubSubnav(viewId) {
+    const bar = document.getElementById('desk-hub-subnav');
+    if (!bar) return;
+    const hubKey = resolveDeskHubForView(viewId);
+    const hubCfg = DESK_HUBS[hubKey] || DESK_HUBS.overview;
+    if (!hubCfg || hubCfg.segments.length <= 1) {
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+    }
+    bar.classList.remove('hidden');
+    setHtml(bar, hubCfg.segments.map(seg => {
+        const active = seg.view === viewId;
+        const label = escapeHtml(isEn() ? seg.en : seg.zh);
+        return `<button type="button" role="tab" class="hub-seg-btn${active ? ' active' : ''}" aria-selected="${active ? 'true' : 'false'}" onclick="switchView('${seg.view}')">${label}</button>`;
+    }).join(''));
+}
+
+/**
+ * 切换观测台的 4 大顶级导航分区（若已在当前分区则回到该分区默认页，否则恢复上次停留子页）。
+ * @param {string} hubKey 顶级导航分区键名
+ */
+function switchDeskHub(hubKey) {
+    const hubCfg = DESK_HUBS[hubKey] || DESK_HUBS.overview;
+    const activeHub = resolveDeskHubForView(currentView);
+    const nextView = (activeHub === hubKey)
+        ? hubCfg.defaultView
+        : (_lastDeskViewByHub[hubKey] || hubCfg.defaultView);
+    switchView(nextView);
+}
 
 
 function setInlineSegActive(containerId, val) {
@@ -1878,16 +2036,20 @@ function updateDeskHeader(viewId) {
     setText('adm-breadcrumb-path', meta.path);
     setText('adm-page-title', meta.title);
     setText('adm-page-desc', meta.desc);
+    renderDeskHubSubnav(viewId);
 }
 
 function switchView(viewId) {
     currentView = viewId;
+    const activeHub = resolveDeskHubForView(viewId);
+    _lastDeskViewByHub[activeHub] = viewId;
+
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     const target = document.getElementById(`view-${viewId}`);
     if (target) target.classList.add('active');
 
-    document.querySelectorAll('.side-btn').forEach(b => {
-        const isCurrent = b.getAttribute('data-view') === viewId;
+    document.querySelectorAll('.side-btn[data-hub]').forEach(b => {
+        const isCurrent = b.getAttribute('data-hub') === activeHub;
         b.classList.toggle('active', isCurrent);
         if (isCurrent) {
             b.setAttribute('aria-current', 'page');
@@ -1896,8 +2058,8 @@ function switchView(viewId) {
         }
     });
 
-    document.querySelectorAll('.mobile-tab[data-mobile-view]').forEach(b => {
-        const isCurrent = b.getAttribute('data-mobile-view') === viewId;
+    document.querySelectorAll('.mobile-tab[data-mobile-hub]').forEach(b => {
+        const isCurrent = b.getAttribute('data-mobile-hub') === activeHub;
         b.classList.toggle('active', isCurrent);
         if (isCurrent) {
             b.setAttribute('aria-current', 'page');
@@ -1906,6 +2068,7 @@ function switchView(viewId) {
         }
     });
 
+    closeTopbarMenus();
     closeMobileSidebar();
     window.scrollTo(0, 0);
     updateDeskHeader(viewId);
@@ -2183,6 +2346,7 @@ function renderActiveView(s) {
             break;
         case 'desk-opportunities':
             renderAlgorithmLeaderboard(s.algorithm_stats || [], s.recent_opportunities || []);
+            renderDeskQuantFeatureStore(s.quant_feature_store || {});
             renderOpportunities(s.recent_opportunities || [], st.opportunities_detected || 0);
             break;
         case 'desk-market':
@@ -2277,12 +2441,18 @@ const ALGO_META_DICT = {
     spot_funding: { zh: '同所期现吃资金费', en: 'Spot-Perp Funding', tag: 'tag-positive' },
     stable_bridge: { zh: '稳定币桥梁汇率', en: 'Stablecoin Bridge FX', tag: 'tag-positive' },
     triangular: { zh: '单所三角汇率闭环', en: 'Triangular Cycle', tag: '' },
-    dislocation: { zh: '主从盘插针狙击', en: 'Dislocation Sniper', tag: 'tag-warning' }
+    dislocation: { zh: '主从盘插针狙击', en: 'Dislocation Sniper', tag: 'tag-warning' },
+    quant_xs: { zh: '量化-多空截面强弱对冲', en: 'Quant Cross-Sectional L/S', tag: 'tag-positive' },
+    quant_obi: { zh: '量化-微观盘口失衡反转', en: 'Quant Micro OBI Reversal', tag: 'tag-cyan' },
+    quant_breakout: { zh: '量化-波动率突破共振 CTA', en: 'Quant Volatility Breakout', tag: 'tag-warning' }
 };
 
 function classifyOpportunityAlgoKey(opp) {
     const rk = String(opp?.route_key || '');
     const st = String(opp?.strategy || '').toLowerCase();
+    if (rk.startsWith('quant_xs:')) return 'quant_xs';
+    if (rk.startsWith('quant_obi:')) return 'quant_obi';
+    if (rk.startsWith('quant_breakout:')) return 'quant_breakout';
     if (rk.startsWith('maker_taker:')) return 'maker_taker';
     if (rk.startsWith('perp_spatial:')) return 'perp_spatial';
     if (rk.startsWith('basis_mr:')) return 'basis_mr';
@@ -2343,8 +2513,8 @@ function renderAlgorithmLeaderboard(algoStats, opps) {
     const activeAlgos = rows.filter(r => Number(r.opportunities_count || 0) > 0).length;
     const totalHits = rows.reduce((acc, r) => acc + Number(r.opportunities_count || 0), 0);
     setText('algo-leaderboard-meta', t(
-        `已纳入 9 大非 VIP 套利算法对比 · 当前 ${activeAlgos} 类算法已捕获共 ${totalHits} 次机会`,
-        `9 Non-VIP Algorithms Monitored · ${activeAlgos} active algorithms captured ${totalHits} signals`
+        `已纳入 12 大算法（9 套套利 + 3 套规则量化）对比 · 当前 ${activeAlgos} 类算法已捕获共 ${totalHits} 次机会`,
+        `12 Algorithms (9 Arbitrage + 3 Quant) Monitored · ${activeAlgos} active algorithms captured ${totalHits} signals`
     ));
 
     setHtml(tb, rows.map((r, idx) => {
@@ -2373,6 +2543,37 @@ function renderAlgorithmLeaderboard(algoStats, opps) {
             <td><button type="button" class="btn btn-xs" onclick="setOppFilter('${escapeHtml(r.algorithm_key)}')">${t('只看此类', 'Filter')}</button></td>
         </tr>`;
     }).join(''));
+}
+
+function renderDeskQuantFeatureStore(fsSnap) {
+    const tb = document.getElementById('desk-quant-paper-tbody');
+    if (!tb) return;
+    const fs = fsSnap || {};
+    const rowsTotal = Number(fs.matured_rows_flushed_total || 0);
+    const diskMb = Number(fs.total_disk_bytes || 0) / (1024 * 1024);
+    const pending = Number(fs.pending_alignment_rows || 0);
+    setText('desk-quant-fs-meta', t(
+        `已落盘列式样本: ${rowsTotal.toLocaleString()} 行 (${fmtNum(diskMb, 2)} MB Snappy Parquet) · 内存待对齐: ${pending.toLocaleString()} 行`,
+        `Flushed Parquet Samples: ${rowsTotal.toLocaleString()} rows (${fmtNum(diskMb, 2)} MB Snappy) · Pending Alignment: ${pending.toLocaleString()} rows`
+    ));
+    const paperRows = Array.isArray(fs.quant_paper_stats) ? fs.quant_paper_stats : [];
+    setHtml('desk-quant-paper-tbody', paperRows.length ? paperRows.map(p => {
+        const closed = Number(p.closed_trades || 0);
+        const pnl = Number(p.cumulative_realized_pnl_usd || 0);
+        const avgBps = Number(p.avg_realized_net_bps || 0);
+        const cls = closed === 0 ? 'muted' : (pnl >= 0 ? 'pos' : 'neg');
+        const title = isEn() ? (p.label_en || p.algorithm_key) : (p.label_zh || p.algorithm_key);
+        return `<tr>
+            <td><strong>${escapeHtml(title)}</strong></td>
+            <td class="num mono">${Math.max(1, Math.round(Number(p.horizon_secs || 900) / 60))}m</td>
+            <td class="num">${Number(p.signals_emitted || 0)}</td>
+            <td class="num cyan-text">${Number(p.open_tickets || 0)}</td>
+            <td class="num"><strong>${closed}</strong></td>
+            <td class="num ${closed > 0 ? 'pos' : 'muted'}">${closed > 0 ? `${fmtNum(p.win_rate_pct, 1)}%` : '—'}</td>
+            <td class="num ${cls}">${closed > 0 ? `${avgBps >= 0 ? '+' : ''}${fmtNum(avgBps, 2)} bps` : '—'}</td>
+            <td class="num ${cls}"><strong>${closed > 0 ? `${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}` : '$0.0000'}</strong></td>
+        </tr>`;
+    }).join('') : `<tr><td colspan="8" class="muted">${t('正在等待执行节点上报量化策略到期验真统计...', 'Waiting for quant markout verification stats...')}</td></tr>`);
 }
 
 function renderOpportunitiesPreview(opps, total) {
@@ -2986,9 +3187,15 @@ window.addEventListener('DOMContentLoaded', async () => {
             if (e.target === backdrop) backdrop.classList.remove('open');
         });
     });
+    document.addEventListener('click', e => {
+        document.querySelectorAll('.topbar-menu[open]').forEach(menu => {
+            if (!menu.contains(e.target)) menu.removeAttribute('open');
+        });
+    });
     document.addEventListener('keydown', e => {
         if (e.key === 'Escape') {
             document.querySelectorAll('.modal-backdrop.open').forEach(m => m.classList.remove('open'));
+            closeTopbarMenus();
             closeMobileSidebar();
         }
     });

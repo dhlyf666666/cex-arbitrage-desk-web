@@ -24,7 +24,10 @@ for (const stratKey of [
     'auto_graph_triangular',
     'stablecoin_bridge_fx',
     'vip_volume_rebalance_assist',
-    'dislocation_wick_sniper'
+    'dislocation_wick_sniper',
+    'quant_xs_momentum',
+    'quant_obi_reversal',
+    'quant_vol_breakout'
 ]) {
     assert.ok(js.includes(stratKey), `Missing strategy guide definition for ${stratKey}`);
 }
@@ -69,5 +72,16 @@ assert.ok(fs.existsSync(path.join(ROOT, 'scripts', 'build-static.mjs')), 'Missin
 // 5. Security audit regressions: block ?desk_api= URL hijack, enforce escapeHtml & ephemeral ws-ticket
 assert.ok(!js.includes("_searchParams.get('desk_api')"), 'Must NOT auto-overwrite deskApiOrigin from ?desk_api= query parameter');
 assert.ok(js.includes('function escapeHtml(') && js.includes('/api/desk/auth/ws-ticket'), 'Missing escapeHtml helper or one-time ws-ticket handshake');
+
+// 6. Apple HIG 4-Destination Simplified Architecture & Segmented Sub-Navigation
+for (const hubKey of ['overview', 'signals', 'portfolio', 'markets']) {
+    assert.ok(html.includes(`data-hub="${hubKey}"`), `Missing top-level Apple HIG sidebar hub '${hubKey}'`);
+}
+assert.ok(
+    html.includes('id="desk-hub-subnav"')
+        && js.includes('function switchDeskHub(')
+        && js.includes('function renderDeskHubSubnav('),
+    'Missing in-page Apple Segmented Control sub-navigation'
+);
 
 console.log('[PASS] cex-arbitrage-desk-web strict read-only, 6-strategy deployment guides & physical isolation assertions passed.');

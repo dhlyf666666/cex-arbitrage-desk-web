@@ -140,248 +140,187 @@ function configureDeskApiPrompt() {
     }
 }
 
-/**
- * 观测台两级手风琴侧边栏分组映射表：用于根据目标视图自动展开归属一级分组并折叠其余分组。
- */
+// 页面名称、用途和检索词集中维护，侧栏、页头和详情页返回按钮使用同一套名称。
 const DESK_MENU_GROUPS = {
-    'dgrp-overview': ['desk-overview', 'desk-live-monitor', 'desk-opportunities', 'desk-leaderboard', 'desk-quant'],
-    'dgrp-portfolio': ['desk-exchange-ledger', 'desk-derivatives', 'desk-oms', 'desk-waterfall', 'desk-decay'],
-    'dgrp-markets': ['desk-market', 'desk-funding'],
-    'dgrp-system': ['desk-shields', 'desk-fleet', 'desk-ws', 'desk-cluster']
+    'dgrp-overview': {
+        zh: ['收益与策略', '净值、盈亏构成、策略运行'],
+        en: ['Performance', 'Equity, profit and strategies'],
+        pages: {
+            'desk-overview': {
+                zh: ['收益总览', '查看账户净值、累计净利润、今日回撤和策略概况。'],
+                en: ['Performance overview', 'Track equity, cumulative net profit, daily drawdown and strategy status.'],
+                terms: '总资产 资金 盈亏 曲线 收入 利润 PnL 净值 资产总览 HLP 金库'
+            },
+            'desk-waterfall': {
+                zh: ['盈亏构成', '拆分价差、资金费、返佣、手续费和滑点，查看利润来源。'],
+                en: ['PnL breakdown', 'Break down spreads, funding, rebates, fees and slippage to see what drives profit.'],
+                terms: '收益构成账单 净利润归因 手续费 成本 盈亏分析 PnL 收益来源'
+            },
+            'desk-live-monitor': {
+                zh: ['实盘运行看板', '查看实盘和小额试跑策略的运行状态、节点延迟和开单进度。'],
+                en: ['Live strategy monitor', 'Check live and trial strategies, worker latency and distance to the entry threshold.'],
+                terms: '实盘监控 实盘策略实况 运行中 停机 卡片 策略详情 价差 套利 rtt live'
+            },
+            'desk-strategy-records': {
+                zh: ['全部策略明细', '按策略、交易所和币对筛选持仓、订单、成交与候选差价。'],
+                en: ['All strategy records', 'Filter positions, orders, executions and spreads by strategy, exchange or pair.'],
+                terms: '全部策略 汇总 策略总览 执行记录 影子策略 跨策略 交易明细',
+                tabs: {
+                    positions: ['当前持仓', 'Positions', '对冲持仓 在途仓位 策略持仓 当前仓位 open positions'],
+                    executions: ['成交与回滚', 'Executions', '回滚失败 策略成交 成交流水 交易记录 执行记录 双腿成交 rollback fills'],
+                    history: ['仓位历史', 'Position history', '已平仓 历史持仓 历史仓位 平仓记录 closed'],
+                    orders: ['委托订单', 'Orders', '策略订单 历史订单 挂单 撤单'],
+                    trades: ['交易所成交', 'Exchange fills', '成交记录 成交号 撮合 交易明细 trades'],
+                    candidates: ['候选差价', 'Candidate spreads', '候选价差 触发条件 开单门槛'],
+                    balances: ['现货余额', 'Spot balances', '账户余额 币种余额 现货持仓 钱包 可用资金']
+                }
+            },
+        }
+    },
+    'dgrp-portfolio': {
+        zh: ['持仓与交易', '交易所账本、对冲风险、执行流水'],
+        en: ['Positions & trades', 'Ledger, hedges and executions'],
+        pages: {
+            'desk-exchange-ledger': {
+                zh: ['交易所账本', '核对交易所同步的合约仓位、委托订单和逐笔成交。'],
+                en: ['Exchange ledger', 'Reconcile positions, orders and individual fills reported by the exchanges.'],
+                terms: '交易所订单与仓位 交易所持仓 账户持仓 真实仓位 对账 挂单 成交号 exchange ledger',
+                tabs: {
+                    positions: ['实时仓位', 'Positions', '交易所持仓 账户持仓 合约持仓 实盘仓位'],
+                    orders: ['委托订单', 'Orders', '交易所订单 挂单 撤单 历史订单 订单号 委托单'],
+                    trades: ['成交记录', 'Fills', '交易所成交 交易流水 撮合成交 成交号 trades']
+                }
+            },
+            'desk-derivatives': {
+                zh: ['对冲持仓风险', '查看每笔对冲持仓的强平距离、保证金、ADL 和累计资金费。'],
+                en: ['Hedge risk', 'Inspect liquidation distance, margin, ADL and accrued funding per hedge.'],
+                terms: '期现对冲持仓 爆仓 仓位风险 合约风险 清算'
+            },
+            'desk-oms': {
+                zh: ['执行流水与导出', '按执行结果核对双腿成交和回滚，导出 CSV 对账单。'],
+                en: ['Executions & export', 'Review paired fills and rollbacks by outcome and export a CSV statement.'],
+                terms: '历史成交流水 全局成交 成交明细 成交记录 CSV 对账 导出 失败',
+                tabs: {
+                    executions: ['成交流水', 'Executions', '导出 CSV 回滚'],
+                    dust: ['碎币余额', 'Dust balances', '零散余额'],
+                    triangles: ['三角套利路径', 'Triangular routes', '三角闭环']
+                }
+            },
+        }
+    },
+    'dgrp-signals': {
+        zh: ['机会与信号', '实时机会、算法排名、信号衰减'],
+        en: ['Signals & analysis', 'Opportunities and model results'],
+        pages: {
+            'desk-opportunities': {
+                zh: ['实时套利机会', '按算法查看最新币对、交易路径、扣费后价差和预估收益。'],
+                en: ['Live opportunities', 'Inspect recent routes, spreads after fees and estimated returns by algorithm.'],
+                terms: '实时机会信号 最新信号 净差价 机会流'
+            },
+            'desk-leaderboard': {
+                zh: ['算法信号排行', '按捕获机会数比较算法，查看平均差价和累计理论收益。'],
+                en: ['Algorithm rankings', 'Compare signal counts, average spreads and estimated profit by algorithm.'],
+                terms: '算法对比榜 排名 排行榜 信号次数 机会占比 leaderboard'
+            },
+            'desk-decay': {
+                zh: ['信号衰减', '比较信号出现 50 毫秒与 150 毫秒后还剩多少可交易价差。'],
+                en: ['Signal decay', 'Compare the spread remaining 50 ms and 150 ms after detection.'],
+                terms: '信号衰减实测 存活率 50ms 150ms 速度 残余'
+            },
+            'desk-quant': {
+                zh: ['量化模型表现', '查看模型训练状态、模拟信号到期后的胜率和扣费收益。'],
+                en: ['Model performance', 'Check model training, simulated win rate and returns after fees at expiry.'],
+                terms: 'AI 验真 模型训练 量化验真 GBDT 样本 特征 预测'
+            },
+        }
+    },
+    'dgrp-markets': {
+        zh: ['行情与费率', '买卖盘口、资金费率、行情连接'],
+        en: ['Markets & rates', 'Order books, funding and feeds'],
+        pages: {
+            'desk-market': {
+                zh: ['实时买卖盘口', '对比各交易所的买一、卖一、报价深度和点差。'],
+                en: ['Live order books', 'Compare best bids, asks, depth and spreads across exchanges.'],
+                terms: '行情 现货盘口 合约盘口 行情价格 盘口报价 最新价格 orderbook'
+            },
+            'desk-funding': {
+                zh: ['永续资金费率', '按交易所和币对比较永续资金费率与折合年化。'],
+                en: ['Perpetual funding rates', 'Compare funding rates and annualized rates by exchange and pair.'],
+                terms: '资金费率 资金费收益 收息 funding APR'
+            },
+            'desk-ws': {
+                zh: ['行情连接状态', '查看行情连接、订阅频道、分片负载和退订情况。'],
+                en: ['Market data connections', 'Review feed connections, subscriptions, shard load and idle channels.'],
+                terms: '行情连接负载 WebSocket WS 断线 数据源 延迟 行情订阅'
+            },
+        }
+    },
+    'dgrp-system': {
+        zh: ['风险与系统', '告警拒单、节点延迟、运行负载'],
+        en: ['Risk & system', 'Alerts, workers and load'],
+        pages: {
+            'desk-shields': {
+                zh: ['风险告警与拒单', '查看告警、拒单原因、交易所隔离和稳定币锚定状态。'],
+                en: ['Alerts & risk rejections', 'Check alerts, rejected orders, exchange isolation and stablecoin pegs.'],
+                terms: '安全护盾与告警 风控异常 风控拒单 拦截记录 脱锚 停机 告警历史',
+                tabs: {
+                    alerts: ['告警历史', 'Alerts', '告警通知 异常记录'],
+                    rejects: ['风控拒单', 'Risk rejections', '拒单记录 拦截原因 下单失败 拦截记录'],
+                    status: ['风控状态', 'Risk status', '稳定币锚定 脱锚 交易所隔离 实时保护 安全护盾']
+                }
+            },
+            'desk-fleet': {
+                zh: ['执行节点状态', '查看各执行节点的在线状态、交易所延迟、负载和承载策略。'],
+                en: ['Worker status', 'Check worker availability, exchange latency, load and assigned strategies.'],
+                terms: '在线 心跳 机房 租约 cpu rtt ping worker 服务器 延迟 执行节点集群',
+                tabs: {
+                    nodes: ['执行节点', 'Workers', '运行负载'],
+                    migrations: ['迁移记录', 'Migrations', '故障转移 漂移 接管']
+                }
+            },
+            'desk-cluster': {
+                zh: ['计算分片与负载', '查看分片队列积压、计算耗时和策略沙箱异常。'],
+                en: ['Compute load', 'Review queue depth, processing time and strategy failures.'],
+                terms: '单机分片并发 吞吐 运行平面 沙箱 崩溃 性能',
+                tabs: {
+                    shards: ['分片队列', 'Shard queues', '积压 吞吐'],
+                    sandboxes: ['策略沙箱', 'Sandboxes', '故障隔离 崩溃'],
+                    planes: ['运行平面', 'Runtime planes', '']
+                }
+            },
+        }
+    },
 };
 
-/**
- * 根据观测端子视图标识反查其所属的一级侧边栏分组 DOM ID。
- * @param {string} viewId 子视图标识
- * @returns {string} 一级分组 DOM ID
- */
-function resolveDeskGroupForView(viewId) {
-    for (const [groupId, views] of Object.entries(DESK_MENU_GROUPS)) {
-        if (views.includes(viewId)) {
-            return groupId;
-        }
+// 反向索引保证每个页面只有一条导航路径。
+const menuPages = new Map();
+for (const [groupId, group] of Object.entries(DESK_MENU_GROUPS)) {
+    for (const [view, page] of Object.entries(group.pages)) {
+        menuPages.set(view, { ...page, groupId });
     }
-    return 'dgrp-overview';
 }
 
-const DESK_PAGE_META = {
-    'desk-overview': {
-        path: '总览与机会 / 收益总览',
-        title: '收益总览',
-        desc: '总资产受保护净值、扣费后累计落袋净利润与活跃策略运行实况。'
-    },
-    'desk-live-monitor': {
-        path: '总览与机会 / 实盘策略实况',
-        title: '实盘策略实况',
-        desc: '只读穿透每套正式实盘与小额试跑策略的执行节点、双所延迟、盘口差价距开单门槛进度及成交流水。'
-    },
-    'desk-opportunities': {
-        path: '总览与机会 / 实时机会信号',
-        title: '实时机会信号',
-        desc: '实时展示已扣除双边手续费与 L2 深度滑点后的净赚钱机会信号流。'
-    },
-    'desk-leaderboard': {
-        path: '总览与机会 / 算法对比榜单',
-        title: '算法对比榜单',
-        desc: '同台对比 14 套套利与量化算法的机会捕获次数、平均净利与累计理论收益。'
-    },
-    'desk-quant': {
-        path: '总览与机会 / 量化验真与模型',
-        title: '量化验真与模型',
-        desc: '观测规则与自进化 GBDT 量化策略在 15 分钟持仓到期后的真实扣费模拟胜率。'
-    },
-    'desk-exchange-ledger': {
-        path: '持仓与账单 / 交易所订单与仓位',
-        title: '交易所订单与仓位',
-        desc: '只读同步各交易所实盘账户的真实合约持仓、当前挂单、历史委托订单与撮合成交明细。'
-    },
-    'desk-derivatives': {
-        path: '持仓与账单 / 期现对冲持仓',
-        title: '期现对冲持仓',
-        desc: '跟踪期现对冲收息仓位的强平安全距离、ADL 指示灯与累计已收利息。'
-    },
-    'desk-oms': {
-        path: '持仓与账单 / 历史成交流水',
-        title: '历史成交流水',
-        desc: '查阅双边成功成交与单边失败自动平仓记录，支持一键导出 CSV 对账单。'
-    },
-    'desk-waterfall': {
-        path: '持仓与账单 / 收益构成账单',
-        title: '收益构成账单',
-        desc: '清晰拆解毛差价、资金费、挂单返佣收入与吃单手续费、滑点损耗。'
-    },
-    'desk-decay': {
-        path: '持仓与账单 / 信号衰减实测',
-        title: '信号衰减实测',
-        desc: '实测每笔信号发出 50 毫秒与 150 毫秒后的残余净差价，评估服务器网络手速优势。'
-    },
-    'desk-market': {
-        path: '行情与盘口 / 实时买卖盘口',
-        title: '实时买卖盘口',
-        desc: '对比 6 大交易所现货与永续合约买一卖一报价、盘口点差与前档挂单厚度。'
-    },
-    'desk-funding': {
-        path: '行情与盘口 / 永续资金费率',
-        title: '永续资金费率',
-        desc: '按折合年化收益率排序各交易所永续合约资金费率，高亮年化 > 25% 吃息标的。'
-    },
-    'desk-shields': {
-        path: '安全与系统 / 安全护盾与告警',
-        title: '安全护盾与告警',
-        desc: '监控防停提假差价、稳定币脱锚与单所故障隔离状态，查阅系统告警与拒单历史。'
-    },
-    'desk-fleet': {
-        path: '安全与系统 / 执行节点集群',
-        title: '执行节点集群',
-        desc: '只读观测各机房 arb-worker 心跳、各交易所热连接 RTT 与防脑裂租约代次。'
-    },
-    'desk-ws': {
-        path: '安全与系统 / 行情连接负载',
-        title: '行情连接负载',
-        desc: '查看各交易所 WebSocket 连接分片负载与闲置频道自动退订省流比例。'
-    },
-    'desk-cluster': {
-        path: '安全与系统 / 单机分片并发',
-        title: '单机分片并发',
-        desc: '观测节点内一致性哈希分片吞吐、洪峰旧行情覆盖合并与单策略隔离沙箱耗时。'
-    }
-};
-
-const DESK_PAGE_META_EN = {
-    'desk-overview': {
-        path: 'Overview & Alpha / PnL Overview',
-        title: 'PnL Overview',
-        desc: 'Protected Total NAV, net realized profit after fees, and active strategies.'
-    },
-    'desk-live-monitor': {
-        path: 'Overview & Alpha / Live Strategies',
-        title: 'Live Strategy Monitor',
-        desc: 'Read-only live diagnostics for active strategies: worker RTT, wallet balances, spread proximity to trigger bar, and real fills.'
-    },
-    'desk-opportunities': {
-        path: 'Overview & Alpha / Live Signals',
-        title: 'Live Profitable Signals',
-        desc: 'Real-time stream of net-positive arbitrage and quant signals after dual-leg fees.'
-    },
-    'desk-leaderboard': {
-        path: 'Overview & Alpha / Leaderboard',
-        title: 'Algorithm Leaderboard',
-        desc: 'Compare all 14 arbitrage and quant algorithms by signal volume and net edge.'
-    },
-    'desk-quant': {
-        path: 'Overview & Alpha / Quant Markout',
-        title: 'Quant Markout & GBDT',
-        desc: 'Track 15-minute post-fee markout win rates and pure-Rust GBDT model generation.'
-    },
-    'desk-exchange-ledger': {
-        path: 'Portfolio & Ledger / Orders & Positions',
-        title: 'Exchange Orders, Fills & Positions',
-        desc: 'Read-only synchronized open and historical orders, trade fills, and live futures positions from exchanges.'
-    },
-    'desk-derivatives': {
-        path: 'Portfolio & Ledger / Hedged Positions',
-        title: 'Hedged Positions',
-        desc: 'Monitor liquidation safety buffers, ADL queue lights, and settled funding yield.'
-    },
-    'desk-oms': {
-        path: 'Portfolio & Ledger / Trade Blotter',
-        title: 'Execution Blotter',
-        desc: 'Audit dual-leg fills and automatic single-leg unwinds with CSV export.'
-    },
-    'desk-waterfall': {
-        path: 'Portfolio & Ledger / PnL Breakdown',
-        title: 'PnL Breakdown',
-        desc: 'Decompose gross spread, funding, and Maker rebates against Taker fees and slippage.'
-    },
-    'desk-decay': {
-        path: 'Portfolio & Ledger / Signal Decay',
-        title: '50ms / 150ms Signal Decay',
-        desc: 'Measure residual net spread 50ms and 150ms after detection to verify execution speed.'
-    },
-    'desk-market': {
-        path: 'Markets & Books / Live Orderbooks',
-        title: 'Live Orderbooks',
-        desc: 'Compare live Spot and Perpetual bid/ask spreads and L2 book depth across 5 venues.'
-    },
-    'desk-funding': {
-        path: 'Markets & Books / Funding Rates',
-        title: 'Perpetual Funding Rates',
-        desc: 'Rank perpetual funding rates by annualized APR with >25% yield highlights.'
-    },
-    'desk-shields': {
-        path: 'Safety & System / Shields & Alerts',
-        title: 'Shields & Alerts',
-        desc: 'Monitor fake-spread traps, stablecoin peg guards, venue isolation, and alert logs.'
-    },
-    'desk-fleet': {
-        path: 'Safety & System / Worker Nodes',
-        title: 'Execution Worker Nodes',
-        desc: 'Read-only telemetry of arb-worker nodes, warm Keep-Alive RTTs, and lease epochs.'
-    },
-    'desk-ws': {
-        path: 'Safety & System / WS Feed Load',
-        title: 'WebSocket Feed Load',
-        desc: 'Per-exchange WebSocket shard utilization and automatic idle-topic bandwidth savings.'
-    },
-    'desk-cluster': {
-        path: 'Safety & System / Shard Throughput',
-        title: 'Shard Concurrency',
-        desc: 'Consistent-hash shard throughput, burst tick conflation, and sandbox latencies.'
-    }
-};
+/** 按当前语言返回目标页面的分组、标题和观测范围。 */
+function getMenuPage(view) {
+    const page = menuPages.get(view);
+    const language = isEn() ? 'en' : 'zh';
+    const [title, description] = page[language];
+    const [category] = DESK_MENU_GROUPS[page.groupId][language];
+    return { category, title, description };
+}
 
 const I18N = {
     zh: {
-        dgrp_overview: '总览与机会',
-        dgrp_portfolio: '持仓与账单',
-        dgrp_markets: '行情与盘口',
-        dgrp_system: '安全与系统',
-        dnav_overview: '收益总览',
-        dnav_live_monitor: '实盘策略实况',
-        dnav_opportunities: '实时机会信号',
-        dnav_leaderboard: '算法对比榜单',
-        dnav_quant: '量化验真与模型',
-        dnav_exchange_ledger: '交易所订单与仓位',
-        dnav_derivatives: '期现对冲持仓',
-        dnav_oms: '历史成交流水',
-        dnav_waterfall: '收益构成账单',
-        dnav_decay: '信号衰减实测',
-        dnav_market: '实时买卖盘口',
-        dnav_funding: '永续资金费率',
-        dnav_shields: '安全护盾与告警',
-        dnav_fleet: '执行节点集群',
-        dnav_ws: '行情连接负载',
-        dnav_cluster: '单机分片并发',
         mdhub_overview: '总览',
         mdhub_signals: '机会',
-        mdhub_portfolio: '持仓',
+        mdhub_portfolio: '对冲',
         mdhub_markets: '盘口',
         mdhub_menu: '全部菜单'
     },
     en: {
-        dgrp_overview: 'Overview & Alpha',
-        dgrp_portfolio: 'Portfolio & Ledger',
-        dgrp_markets: 'Markets & Books',
-        dgrp_system: 'Safety & System',
-        dnav_overview: 'PnL Overview',
-        dnav_live_monitor: 'Live Strategies',
-        dnav_opportunities: 'Live Signals',
-        dnav_leaderboard: 'Leaderboard',
-        dnav_quant: 'Quant Markout',
-        dnav_exchange_ledger: 'Orders & Positions',
-        dnav_derivatives: 'Hedged Positions',
-        dnav_oms: 'Trade Blotter',
-        dnav_waterfall: 'PnL Breakdown',
-        dnav_decay: 'Signal Decay',
-        dnav_market: 'Live Orderbooks',
-        dnav_funding: 'Funding Rates',
-        dnav_shields: 'Shields & Alerts',
-        dnav_fleet: 'Worker Nodes',
-        dnav_ws: 'WS Feed Load',
-        dnav_cluster: 'Shard Concurrency',
         mdhub_overview: 'Overview',
         mdhub_signals: 'Signals',
-        mdhub_portfolio: 'Positions',
+        mdhub_portfolio: 'Hedges',
         mdhub_markets: 'Books',
         mdhub_menu: 'Menu'
     }
@@ -1266,6 +1205,8 @@ function roleDisplayLabel(role) {
 }
 
 function showLoginGate(errorMsg = '') {
+    if (currentView === 'desk-strategy-records') closeStrategyRecords();
+    resetMenuSearch();
     if (strategyPage) leaveStrategyPage();
     wsPausedByVisibility = false;
     if (wsVisibilityHibernateTimer) {
@@ -1298,6 +1239,7 @@ function enterAuthenticatedDesk(userObj) {
     currentUser = userObj;
     document.getElementById('auth-login-screen')?.classList.add('hidden');
     document.getElementById('app-shell')?.classList.remove('hidden');
+    if (currentView === 'desk-strategy-records') openStrategyRecords();
     updateDeskUserPill();
 }
 
@@ -1694,6 +1636,7 @@ function openMobileSidebar() {
  * 在窄屏 (<900px) 下收起抽屉式侧边栏导航。
  */
 function closeMobileSidebar() {
+    resetMenuSearch();
     const sb = document.getElementById('app-sidebar');
     const scrim = document.getElementById('sidebar-scrim');
     if (sb) sb.classList.remove('mobile-open');
@@ -2402,9 +2345,8 @@ function toggleAdminTheme() {
 Object.assign(STATIC_TEXT_EN, {
     '累计净利润 (USD)': 'Net profit (USD)',
     '策略概况': 'Strategies',
-    '实盘监控 →': 'Live monitor →',
+    '实盘运行看板 →': 'Live strategy monitor →',
     'Hyperliquid 金库 (HLP)': 'Hyperliquid vault (HLP)',
-    '页面说明': 'About this page',
     '系统状态': 'System status',
     '行情与收益 · 只读观测': 'Read-only markets and returns',
     '全部模块': 'All',
@@ -2423,6 +2365,26 @@ Object.assign(STATIC_TEXT_EN, {
     '实盘交易所可用资金': 'Live exchange balance',
     '对冲持仓': 'Hedged positions',
     '成交与回滚': 'Fills and rollbacks',
+    '成交流水': 'Executions',
+    '碎币余额': 'Dust balances',
+    '三角套利路径': 'Triangular routes',
+    '告警历史': 'Alerts',
+    '风控拒单': 'Risk rejections',
+    '风控状态': 'Risk status',
+    '告警历史 / 风控拒单 / 风控状态': 'Alerts / Risk rejections / Risk status',
+    '分片队列': 'Shard queues',
+    '策略沙箱': 'Sandboxes',
+    '运行平面': 'Runtime planes',
+    '执行节点': 'Workers',
+    '迁移记录': 'Migrations',
+    '全部策略明细': 'All strategy records',
+    '全部策略明细 →': 'All strategy records →',
+    '刷新': 'Refresh',
+    '策略': 'Strategy',
+    '重置筛选': 'Reset filters',
+    '上一页': 'Previous',
+    '下一页': 'Next',
+    '持仓币对 / 交易所': 'Pair / Exchange',
     '交易所账本 →': 'Exchange ledger →',
     '策略监控': 'Strategy monitor',
     '独立系统管理与调度后台': 'Standalone Admin & Fleet Console',
@@ -2657,16 +2619,135 @@ function setAttrDim(val) {
     if (latestState) renderWaterfallAndDecay(latestState.waterfall || {}, latestState.alpha_decay || {});
 }
 
-/**
- * 更新观测台当前单任务页的面包屑、主标题与一句话说明。
- * @param {string} viewId 当前激活的子视图标识
- */
+
+/** 统一更新分组、页面名称和搜索说明，保留当前展开状态和数字角标。 */
+function localizeNavigation() {
+    const language = isEn() ? 'en' : 'zh';
+    for (const [id, group] of Object.entries(DESK_MENU_GROUPS)) {
+        const element = document.getElementById(id);
+        const [label, hint] = group[language];
+        setText(element.querySelector('.nav-group-btn .nav-title'), label);
+        setText(element.querySelector('.nav-hint'), hint);
+        for (const button of element.querySelectorAll('.nav-sub-btn')) {
+            const page = group.pages[button.dataset.view];
+            setText(button.querySelector('.nav-title'), page[language][0]);
+        }
+    }
+    const field = document.getElementById('nav-query');
+    field.placeholder = t('搜索页面，如盈亏、拒单', 'Search pages, e.g. alerts');
+    field.setAttribute('aria-label', t('搜索页面和标签', 'Search pages and tabs'));
+    renderMenuMatches();
+}
+
+/** 优先展示名称和标签命中的入口，再按原名称、分组与页面用途补充结果。 */
+function findMenuMatches(query) {
+    const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const direct = [];
+    const related = [];
+    const matches = labels => {
+        const text = labels.join(' ').toLowerCase();
+        return words.every(word => text.includes(word));
+    };
+    for (const [view, page] of menuPages) {
+        const titles = [page.zh[0], page.en[0]];
+        const group = DESK_MENU_GROUPS[page.groupId];
+        const item = { view, tab: '', ...getMenuPage(view) };
+        const tabs = Object.entries(page.tabs || {});
+        const sectionMatch = tabs.some(([, labels]) => matches(labels));
+        const titleMatch = matches(titles);
+        if (titleMatch && !sectionMatch) {
+            direct.push(item);
+            continue;
+        }
+        let tabFound = false;
+        for (const [tab, labels] of tabs) {
+            // 页名也含检索词时，只列出自身命中的标签，确保回车能直达对应明细。
+            const subject = titleMatch ? labels : [...titles, ...labels];
+            if (!matches(subject)) continue;
+            const title = t(labels[0], labels[1]);
+            direct.push({ view, tab, title, description: item.category + ' / ' + item.title });
+            tabFound = true;
+        }
+        if (tabFound) continue;
+        if (matches([...titles, page.terms, page.zh[1], page.en[1], group.zh[0], group.en[0]])) related.push(item);
+    }
+    return direct.concat(related);
+}
+
+/** 在侧栏原位显示匹配项。检索文本只在本地用于筛选页面。 */
+function renderMenuMatches() {
+    const query = document.getElementById('nav-query').value.trim();
+    const results = document.getElementById('nav-matches');
+    document.getElementById('nav-desk-menu').hidden = Boolean(query);
+    results.hidden = !query;
+    if (!query) {
+        setHtml(results, '');
+        setText('nav-query-status', '');
+        return;
+    }
+    const items = findMenuMatches(query);
+    setText('nav-query-status', t(`找到 ${items.length} 个入口`, `${items.length} matches`));
+    const html = items.map(item => `
+        <button type="button" class="nav-result" data-target="${item.view}" data-tab="${item.tab}" onclick="openMenuMatch(this)">
+            <strong>${escapeHtml(item.title)}</strong>
+            <span>${escapeHtml(item.description)}</span>
+        </button>`).join('');
+    const empty = t('没找到对应页面，试试更短的关键词。', 'No matches. Try a shorter keyword.');
+    setHtml(results, html || `<p class="nav-empty">${empty}</p>`);
+}
+
+/** 清空搜索并恢复完整菜单。 */
+function resetMenuSearch() {
+    const field = document.getElementById('nav-query');
+    if (!field.value) return;
+    field.value = '';
+    renderMenuMatches();
+}
+
+/** 方向键切换结果，回车跳转，退出键先清空输入再关闭抽屉。 */
+function handleMenuSearchKey(event) {
+    if (event.isComposing) return;
+    const field = document.getElementById('nav-query');
+    const buttons = Array.from(document.querySelectorAll('#nav-matches button'));
+    const index = buttons.indexOf(event.target);
+    if (event.key === 'Escape' && field.value) {
+        event.stopPropagation();
+        event.preventDefault();
+        resetMenuSearch();
+        field.focus();
+    } else if (event.key === 'Enter' && event.target === field) {
+        event.preventDefault();
+        buttons[0]?.click();
+    } else if (event.key === 'ArrowDown' && buttons.length) {
+        event.preventDefault();
+        buttons[Math.min(index + 1, buttons.length - 1)].focus();
+    } else if (event.key === 'ArrowUp' && index >= 0) {
+        event.preventDefault();
+        (buttons[index - 1] || field).focus();
+    }
+}
+
+/** 跳转到目标页面和数据标签，沿用原有订阅和权限判断。 */
+function openMenuMatch(button) {
+    const { target, tab } = button.dataset;
+    switchView(target);
+    if (tab && target === 'desk-strategy-records') {
+        changeStrategyRecordTab(tab);
+    } else if (tab && target === 'desk-exchange-ledger') {
+        setDeskLedgerSection(tab);
+    } else if (tab) {
+        selectDataTab(document.getElementById(`${target}-tab-${tab}`));
+    }
+    document.getElementById('adm-page-title').focus({ preventScroll: true });
+}
+
+/** 更新页头的所属分组、标题和当前观测范围。 */
 function updateDeskHeader(viewId) {
-    const meta = (isEn() ? DESK_PAGE_META_EN : DESK_PAGE_META)[viewId] || DESK_PAGE_META[viewId];
-    if (!meta) return;
-    setText('adm-breadcrumb-path', meta.path);
-    setText('adm-page-title', meta.title);
-    setText('adm-page-desc', meta.desc);
+    const page = getMenuPage(viewId);
+    setText('adm-breadcrumb-path', page.category);
+    setText('adm-page-title', page.title);
+    setText('adm-page-desc', page.description);
 }
 
 /**
@@ -2675,9 +2756,9 @@ function updateDeskHeader(viewId) {
  */
 function switchView(viewId) {
     if (strategyPage) leaveStrategyPage();
+    if (currentView === 'desk-strategy-records') closeStrategyRecords();
     currentView = viewId;
-    document.querySelector('.page-help').open = false;
-    const activeGroup = resolveDeskGroupForView(viewId);
+    const activeGroup = menuPages.get(viewId).groupId;
 
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     const target = document.getElementById(`view-${viewId}`);
@@ -2716,6 +2797,7 @@ function switchView(viewId) {
     window.scrollTo(0, 0);
     updateDeskHeader(viewId);
     sendWsViewSubscription(viewId);
+    if (currentView === 'desk-strategy-records') openStrategyRecords();
     ensureLatestStateParsed();
     if (latestState) {
         renderActiveView(latestState);
@@ -2752,8 +2834,10 @@ function applyLanguage() {
         if (dict[k]) el.textContent = dict[k];
     });
     applyStaticDomTranslation();
+    localizeNavigation();
     applyAppearance();
     updateDeskHeader(currentView);
+    if (recordsPage) renderStrategyRecords();
     if (strategyPage) renderStrategyPage();
     renderOppFilterTabs();
     updateDeskUserPill();
@@ -2894,9 +2978,11 @@ function renderGlobalChrome(s) {
     } else if (Array.isArray(s.instances)) {
         setText('desk-badge-live', s.instances.filter(i => i.stage === 'production_live' || i.stage === 'canary_live').length);
     }
+    // 账本角标固定显示当前挂单数，避免把历史成交量误读为未完成订单。
     if (s.exchange_ledger) {
-        const activeCount = Number(s.exchange_ledger.open_positions_count || 0) + Number(s.exchange_ledger.open_orders_count || 0);
-        setText('desk-badge-ex-ledger', activeCount > 0 ? activeCount : Number(s.exchange_ledger.total_trades_count || 0));
+        const orders = s.exchange_ledger.open_orders_count;
+        const label = orders == null ? '' : t(`${orders} 挂单`, `${orders} open`);
+        setText('desk-badge-ex-ledger', label);
     }
     if (s.cluster) {
         setText('badge-shards', s.cluster.worker_shards_count);
@@ -2917,11 +3003,6 @@ function renderGlobalChrome(s) {
                 : (v.status === 'LIVE_WS' ? t('实盘行情正常', 'Live WS') : t('模拟行情运行', 'Sim Feed'));
             return `<span class="tag ${cls}">${v.exchange.toUpperCase()}: ${label}</span>`;
         }).join(''));
-    }
-
-    if (rk.usdc_usdt_peg) {
-        setText('peg-strip', `USDC: ${rk.usdc_usdt_peg} · FDUSD: ${rk.fdusd_usdt_peg} (${rk.stablecoin_peg_healthy ? t('锚定正常', 'Peg Healthy') : t('脱锚警报!', 'DEPEG ALERT!')})`);
-        setClass('peg-strip', rk.stablecoin_peg_healthy ? 'tag tag-positive' : 'tag tag-negative');
     }
 
     const cb = document.getElementById('cb-banner');
@@ -3032,7 +3113,7 @@ function renderOverviewKpis(s) {
 }
 
 /**
- * 渲染独立「信号衰减实测」单任务页的 50ms 存活率指标与 50ms/150ms 残余差价明细表。
+ * 渲染独立「信号衰减」单任务页的 50ms 存活率指标与 50ms/150ms 残余差价明细表。
  * @param {object} decay 信号衰减统计快照
  */
 function renderAlphaDecayView(decay) {
@@ -3397,7 +3478,7 @@ function navigateStrategyHistory(event) {
 
 /** 根据来源页设置返回按钮，切换语言时保留导航路径。 */
 function updateStrategyBackLabel() {
-    const source = (isEn() ? DESK_PAGE_META_EN : DESK_PAGE_META)[currentView];
+    const source = getMenuPage(currentView);
     setText('strategy-back', t('← 返回' + source.title, '← Back to ' + source.title));
 }
 
@@ -3435,13 +3516,7 @@ function renderStrategyPage() {
         </button>`);
     const content = candidates ? buildDeskCandidateTable(strategy) : buildDeskExecutionTable(strategy);
     if (setHtml('strategy-content', content)) {
-        // 窄屏将每笔记录分行显示，字段名直接取自当前语言的表头。
-        for (const table of document.querySelectorAll('#strategy-content table')) {
-            const headers = table.querySelectorAll('th');
-            for (const cell of table.querySelectorAll('td:not([colspan])')) {
-                cell.dataset.label = headers[cell.cellIndex].textContent;
-            }
-        }
+        for (const table of document.querySelectorAll('#strategy-content table')) labelRecordCells(table);
     }
 }
 
@@ -3521,7 +3596,7 @@ function renderDeskLivePositionsTable(positions, relevantWallets, exchangeLedger
     const posRows = openPos.map(p => {
         const net = Number(p.net_pnl_usd || 0);
         return `<tr>
-            <td><strong>${escapeHtml(p.symbol)}</strong> · ${escapeHtml(String(p.exchange).toUpperCase())}</td>
+            <td>${recordMarket(p)}</td>
             <td class="mono">$${fmtNum(p.entry_spot_price, 4)} → $${fmtNum(p.current_spot_price, 4)}</td>
             <td class="mono">$${fmtNum(p.entry_perp_price, 4)} → $${fmtNum(p.current_perp_price, 4)}</td>
             <td class="num mono">$${fmtNum(p.notional_usd, 2)}</td>
@@ -3562,8 +3637,9 @@ function renderDeskLivePositionsTable(positions, relevantWallets, exchangeLedger
             }
         }
     }
-    setText('desk-live-pos-meta', t(`${posRows.length} 个在途仓位`, `${posRows.length} Active Position(s)`));
-    setHtml('desk-live-positions-tbody', posRows.join('') || `<tr><td colspan="7" class="muted">${t('当前空仓待命：仅在双所扣费净差价 ≥ 开单门槛时瞬时双腿建仓。', 'Flat & standing by: orders fire only when dual-venue net spread clears trigger threshold.')}</td></tr>`);
+    setText('desk-live-pos-meta', String(posRows.length));
+    const empty = t('当前没有在途仓位', 'No open positions');
+    setLiveRecordRows('desk-live-positions-tbody', posRows.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
     return posRows.length;
 }
 
@@ -3591,7 +3667,7 @@ function updateStrategyList(id, html) {
 }
 
 /**
- * 渲染观测台只读「实盘策略实况」页面。
+ * 渲染观测台只读「实盘运行看板」页面。
  * @param {object} s 全局只读快照
  */
 function renderDeskLiveMonitor(s) {
@@ -3658,8 +3734,8 @@ function renderDeskLiveMergedExecutionsTable(liveList, exchangeLedger) {
     }
     mergedExecs.sort((a, b) => b.ts - a.ts);
     const visibleRows = mergedExecs.slice(0, 25);
-    setText('desk-live-exec-meta', t(`最近 ${visibleRows.length} 笔`, `Last ${visibleRows.length} records`));
-    setHtml('desk-live-execs-tbody', visibleRows.map(row => {
+    setText('desk-live-exec-meta', t(`最近 ${visibleRows.length}`, `Last ${visibleRows.length}`));
+    setLiveRecordRows('desk-live-execs-tbody', visibleRows.map(row => {
         if (row.kind === 'venue_trade') {
             const tr = row.trade;
             const pnl = Number(tr.realized_pnl_usd || 0);
@@ -3688,10 +3764,17 @@ function renderDeskLiveMergedExecutionsTable(liveList, exchangeLedger) {
     }).join('') || `<tr><td colspan="7" class="muted">${t('暂无实盘成交回报 — 可在上方策略卡片实时观察盘口最高差价距触发线的进度。', 'No live executions yet — watch real-time spread proximity to trigger bar in the cards above.')}</td></tr>`);
 }
 
-let deskLedgerSection = 'all';
+// 策略汇总只在打开或手动刷新时读取完整快照，翻页期间保持顺序稳定。
+const strategyRecordSource = {
+    tabs: menuPages.get('desk-strategy-records').tabs,
+    request: () => deskFetch('/api/desk/strategy-records', { cache: 'no-store' }),
+    orderStatus: classifyDeskLedgerOrderStatus
+};
+
+let deskLedgerSection = 'positions';
 
 /**
- * 切换观测台「交易所订单与仓位」页内的只读分段聚焦模块（全部 / 实时仓位 / 委托订单 / 成交记录）。
+ * 切换观测台「交易所账本」页内的只读分段聚焦模块（全部 / 实时仓位 / 委托订单 / 成交记录）。
  * @param {string} sec 模块标识
  */
 function setDeskLedgerSection(sec) {
@@ -3737,7 +3820,7 @@ function classifyDeskLedgerOrderStatus(rawStatus) {
 }
 
 /**
- * 渲染观测台只读「交易所订单与仓位」专页。
+ * 渲染观测台只读「交易所账本」专页。
  * @param {object} s 全局只读快照
  */
 function renderDeskExchangeLedger(s) {
@@ -4299,57 +4382,69 @@ function renderWaterfallAndDecay(wf, decay) {
     }).join('') : `<tr><td colspan="3" class="muted">${t('等待成交后自动生成多维收益贡献榜...', 'Waiting for executed trades to populate attribution table...')}</td></tr>`);
 }
 
-function renderShieldsAndAlerts(rk, alerts) {
-    const shields = [
+const RISK_FEED_LIMIT = 15;
+
+/** 按快照展示阈值和实时风控状态，未同步的读数保留中性提示。 */
+function renderRiskStatus(risk) {
+    const limits = risk.master_ceiling || {};
+    const pending = t('待同步', 'Pending');
+    const spread = limits.max_rational_spread_bps;
+    const depeg = limits.max_stablecoin_depeg_bps;
+    const healthy = risk.stablecoin_peg_healthy;
+    const isolated = risk.isolated_venues;
+    const cards = [
         {
-            title: t('1. 防暂停充提假差价保护', '1. Suspended-Wallet Fake-Spread Trap Shield'),
-            status: t('实时保护中', 'Active Guard'),
-            cls: 'tag-positive',
-            desc: t(
-                `当跨所差价异常超过 ${(rk.master_ceiling.max_rational_spread_bps / 100).toFixed(2)}% (${rk.master_ceiling.max_rational_spread_bps} bps) 或检测到充提维护时自动拒单，防低买后提不出币。`,
-                `Automatically blocks spatial entry when cross-venue spread exceeds ${(rk.master_ceiling.max_rational_spread_bps / 100).toFixed(2)}% (${rk.master_ceiling.max_rational_spread_bps} bps) or wallet deposits/withdrawals are offline.`
-            )
+            title: t('跨所价差上限', 'Cross-venue spread limit'),
+            status: spread == null ? pending : bpsToPctText(spread),
+            description: t('跨所价差超出上限时拦截开仓。', 'Entry is blocked when the cross-venue spread exceeds this limit.')
         },
         {
-            title: t('2. 防稳定币暴跌脱锚保护', '2. Stablecoin Depeg Circuit Breaker'),
-            status: rk.stablecoin_peg_healthy ? t('锚定正常', 'Peg Healthy') : t('已停机保护', 'Halted'),
-            cls: rk.stablecoin_peg_healthy ? 'tag-positive' : 'tag-negative',
-            desc: t(
-                `实时监控 USDC (${rk.usdc_usdt_peg}) 与 FDUSD (${rk.fdusd_usdt_peg})，偏离 $1.00 超过 ${(rk.master_ceiling.max_stablecoin_depeg_bps / 100).toFixed(2)}% 立即熔断。`,
-                `Monitors live USDC (${rk.usdc_usdt_peg}) & FDUSD (${rk.fdusd_usdt_peg}) BBO; trips global breaker if deviation from $1.00 exceeds ${(rk.master_ceiling.max_stablecoin_depeg_bps / 100).toFixed(2)}%.`
-            )
+            title: t('稳定币锚定', 'Stablecoin pegs'),
+            status: pending,
+            description: `USDC/USDT ${risk.usdc_usdt_peg ?? '—'} · FDUSD/USDT ${risk.fdusd_usdt_peg ?? '—'}`
         },
         {
-            title: t('3. 单交易所故障独立隔离', '3. Per-Venue Fault Isolation Pod'),
-            status: (rk.isolated_venues || []).length ? `${t('已隔离', 'Isolated')}: ${rk.isolated_venues.join(',')}` : t('三所全部健康', 'All 3 Venues Healthy'),
-            cls: (rk.isolated_venues || []).length ? 'tag-warning' : 'tag-positive',
-            desc: t(
-                '某一家交易所接口卡顿或维护时，仅临时隔离该交易所，其余两家正常交易所继续运行套利。',
-                'Quarantines a degraded exchange independently while allowing healthy venues to continue trading uninterrupted.'
-            )
+            title: t('交易所隔离', 'Exchange isolation'),
+            status: pending,
+            description: t('已隔离的交易所暂停参与交易。', 'Isolated exchanges are excluded from trading.')
         }
     ];
-    setHtml('shields-grid', shields.map(sh => `<div class="step-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-            <strong>${sh.title}</strong>
-            <span class="tag ${sh.cls}">${sh.status}</span>
-        </div>
-        <span class="muted">${sh.desc}</span>
+    const [, pegs, venues] = cards;
+    if (depeg != null) pegs.description += t(' · 脱锚阈值 ', ' · Depeg limit ') + bpsToPctText(depeg);
+    if (typeof healthy === 'boolean') {
+        pegs.status = healthy ? t('锚定正常', 'Healthy') : t('脱锚告警', 'Depeg alert');
+        pegs.color = healthy ? 'tag-positive' : 'tag-negative';
+    }
+    if (Array.isArray(isolated)) {
+        venues.status = isolated.length ? t(`已隔离 ${isolated.length} 家`, `${isolated.length} isolated`) : t('暂无隔离', 'None isolated');
+        venues.color = isolated.length ? 'tag-warning' : 'tag-positive';
+        if (isolated.length) venues.description = isolated.join(' · ').toUpperCase();
+    }
+    setHtml('shields-grid', cards.map(card => `<div class="step-card">
+        <strong>${card.title}</strong>
+        <span class="tag ${card.color || ''}">${escapeHtml(card.status)}</span>
+        <span class="muted">${escapeHtml(card.description)}</span>
     </div>`).join(''));
+}
 
-    setHtml('risk-rejects-tbody', (rk.recent_rejections || []).slice(0, 15).map(r => `<tr>
+/** 用同一份快照刷新三个标签，保留当前选中的告警、拒单或风控状态。 */
+function renderShieldsAndAlerts(risk, alerts) {
+    renderRiskStatus(risk);
+    const rejected = (risk.recent_rejections || []).slice(0, RISK_FEED_LIMIT);
+    setHtml('risk-rejects-tbody', rejected.map(r => `<tr>
         <td class="mono muted">${fmtTime(r.timestamp_ms)}</td>
-        <td><span class="tag ${strategyTagClass(r.strategy)}">${localizeStrategyLabel(r.strategy)}</span></td>
-        <td class="mono">${r.route_key}</td>
-        <td class="neg">${r.reason}</td>
-    </tr>`).join('') || `<tr><td colspan="4" class="muted">${t('当前运行平稳，没有被风控拦截的异常订单', 'System nominal — zero pre-trade risk rejections')}</td></tr>`);
+        <td><span class="tag ${strategyTagClass(r.strategy)}">${escapeHtml(localizeStrategyLabel(r.strategy))}</span></td>
+        <td class="mono">${escapeHtml(r.route_key)}</td>
+        <td class="neg">${escapeHtml(r.reason)}</td>
+    </tr>`).join('') || `<tr><td colspan="4" class="muted">${t('暂无风控拒单记录', 'No recent risk rejections')}</td></tr>`);
 
-    setHtml('alerts-tbody', (alerts || []).slice(0, 15).map(a => `<tr>
+    const severityColors = { critical: 'tag-negative', warning: 'tag-warning' };
+    setHtml('alerts-tbody', alerts.slice(0, RISK_FEED_LIMIT).map(a => `<tr>
         <td class="mono muted">${fmtTime(a.timestamp_ms)}</td>
-        <td><span class="tag ${a.severity === 'critical' ? 'tag-negative' : (a.severity === 'warning' ? 'tag-warning' : 'tag-cyan')}">${localizeSeverity(a.severity)}</span></td>
-        <td><strong>${a.title}</strong></td>
-        <td class="muted">${a.message}</td>
-    </tr>`).join('') || `<tr><td colspan="4" class="muted">${t('暂无告警通知', 'No active alerts')}</td></tr>`);
+        <td><span class="tag ${severityColors[a.severity] || 'tag-cyan'}">${localizeSeverity(a.severity)}</span></td>
+        <td><strong>${escapeHtml(a.title)}</strong></td>
+        <td class="muted">${escapeHtml(a.message)}</td>
+    </tr>`).join('') || `<tr><td colspan="4" class="muted">${t('暂无告警通知', 'No recent alerts')}</td></tr>`);
 }
 
 function sandboxStatusBadge(status) {

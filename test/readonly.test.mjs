@@ -181,41 +181,6 @@ for (const [term, view, tab] of shortcuts) {
 assert.equal(monitor.findMenuMatches('   ').length, 0);
 assert.equal(monitor.findMenuMatches('未收录的菜单名称').length, 0);
 
-// 合并只影响当前告警列表，保留每一条不同的风险和最新发生时间。
-const warning = {
-    category: 'network', severity: 'warning', title: 'RTT 411ms', message: '节点 <sg>',
-    timestamp_ms: 5000, acknowledged: false
-};
-const alerts = [
-    warning,
-    { ...warning, timestamp_ms: 4000, title: 'RTT 352ms' },
-    { ...warning, timestamp_ms: 3000 },
-    { ...warning, category: 'feed' },
-    { ...warning, severity: 'critical' },
-    { ...warning, message: '节点 <tyo>' },
-    { ...warning, acknowledged: true }
-];
-const grouped = monitor.groupDeskAlerts(alerts);
-assert.equal(grouped.length, 6);
-assert.equal(grouped[0].count, 2);
-assert.equal(grouped[0].alert.timestamp_ms, 5000);
-assert.equal(grouped[1].alert.title, 'RTT 352ms');
-elements['alert-window'] = {};
-elements['alert-list'] = {};
-elements['group-alerts'] = { checked: true };
-monitor.renderDeskAlerts(alerts);
-assert.match(elements['alert-list'].innerHTML, /2 次/);
-assert.match(elements['alert-list'].innerHTML, /节点 &lt;sg&gt;/);
-assert.match(elements['alert-list'].innerHTML, /data-level="critical"/);
-assert.equal(elements['alert-window'].textContent, '最近 7 条 · 6 组');
-elements['group-alerts'].checked = false;
-monitor.renderDeskAlerts(alerts);
-assert.equal(elements['alert-list'].innerHTML.match(/<li /g).length, 7);
-assert.doesNotMatch(elements['alert-list'].innerHTML, /alert-count/);
-monitor.renderDeskAlerts([]);
-assert.equal(elements['group-alerts'].disabled, true);
-assert.match(elements['alert-list'].innerHTML, /暂无告警通知/);
-
 // 快照未齐时避免误报健康或脱锚，已隔离的交易所按实际名单展示。
 elements['shields-grid'] = {};
 monitor.renderRiskStatus({});

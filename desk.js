@@ -2369,7 +2369,6 @@ Object.assign(STATIC_TEXT_EN, {
     '碎币余额': 'Dust balances',
     '三角套利路径': 'Triangular routes',
     '告警历史': 'Alerts',
-    '合并重复': 'Group repeats',
     '风控拒单': 'Risk rejections',
     '风控状态': 'Risk status',
     '告警历史 / 风控拒单 / 风控状态': 'Alerts / Risk rejections / Risk status',
@@ -2433,36 +2432,20 @@ function closeTopbarMenus() {
     document.querySelectorAll('.topbar-menu[open]').forEach(el => el.removeAttribute('open'));
 }
 
-// 高度足够时平铺各组入口，小窗口和手机按组展开。
-const EXPANDED_DESK_NAV = '(min-width: 900px) and (min-height: 47rem)';
-
-/** 同步分组可见性和读屏状态。 */
-function setDeskGroupOpen(group, open) {
-    group.classList.toggle('open', open);
-    group.querySelector('.nav-group-btn').setAttribute('aria-expanded', String(open));
-}
-
-/** 进入页面时展开所属组，桌面保留其他组的选择，跨越布局断点时重新排布。 */
-function showDeskNavigation(resetLayout = false) {
-    const expanded = window.matchMedia(EXPANDED_DESK_NAV).matches;
-    const activeGroup = menuPages.get(currentView).groupId;
-    for (const group of document.querySelectorAll('#nav-desk-menu .nav-group')) {
-        const active = group.id === activeGroup;
-        group.classList.toggle('has-active', active);
-        if (active || !expanded || resetLayout) setDeskGroupOpen(group, active || expanded);
-    }
-}
-
-/** 桌面独立收起分组，小窗口展开时只保留当前组。 */
+/**
+ * 切换观测台侧边栏一级菜单分组展开状态（手风琴模式：展开新分组时自动折叠其余分组）。
+ * @param {string} groupId 一级菜单分组 DOM ID
+ */
 function toggleSidebarGroup(groupId) {
     const target = document.getElementById(groupId);
-    const open = !target.classList.contains('open');
-    if (open && !window.matchMedia(EXPANDED_DESK_NAV).matches) {
-        for (const group of document.querySelectorAll('#nav-desk-menu .nav-group.open')) {
-            setDeskGroupOpen(group, false);
-        }
-    }
-    setDeskGroupOpen(target, open);
+    if (!target) return;
+    const willOpen = !target.classList.contains('open');
+    document.querySelectorAll('#nav-desk-menu .nav-group').forEach(grp => {
+        const openNow = grp.id === groupId ? willOpen : false;
+        grp.classList.toggle('open', openNow);
+        const btn = grp.querySelector('.nav-group-btn');
+        if (btn) btn.setAttribute('aria-expanded', String(openNow));
+    });
 }
 
 /**
@@ -2651,7 +2634,7 @@ function localizeNavigation() {
         }
     }
     const field = document.getElementById('nav-query');
-    field.placeholder = t('搜索页面或标签', 'Find a page or tab');
+    field.placeholder = t('搜索页面，如盈亏、拒单', 'Search pages, e.g. alerts');
     field.setAttribute('aria-label', t('搜索页面和标签', 'Search pages and tabs'));
     renderMenuMatches();
 }
@@ -2769,19 +2752,27 @@ function updateDeskHeader(viewId) {
 }
 
 /**
- * 切换观测台子视图并定位到对应导航入口。
+ * 切换观测台单任务子视图，自动展开归属的一级手风琴菜单分组并渲染目标视图。
  * @param {string} viewId 目标子视图标识
  */
 function switchView(viewId) {
     if (strategyPage) leaveStrategyPage();
     if (currentView === 'desk-strategy-records') closeStrategyRecords();
     currentView = viewId;
+    const activeGroup = menuPages.get(viewId).groupId;
 
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
     const target = document.getElementById(`view-${viewId}`);
     if (target) target.classList.add('active');
 
-    showDeskNavigation();
+    document.querySelectorAll('#nav-desk-menu .nav-group').forEach(grp => {
+        const ownsActive = grp.id === activeGroup;
+        grp.classList.toggle('open', ownsActive);
+        grp.classList.toggle('has-active', ownsActive);
+        const btn = grp.querySelector('.nav-group-btn');
+        if (btn) btn.setAttribute('aria-expanded', String(ownsActive));
+    });
+
     document.querySelectorAll('#nav-desk-menu .nav-sub-btn[data-view]').forEach(b => {
         const isCurrent = b.getAttribute('data-view') === viewId;
         b.classList.toggle('active', isCurrent);
@@ -3001,11 +2992,8 @@ function renderGlobalChrome(s) {
         setText('badge-workers', s.fleet.online_workers_count);
     }
 
-    const pending = st.unacknowledged_alerts_count;
-    const badge = document.getElementById('badge-alerts');
-    setText(badge, pending > 0 ? pending : '');
-    const alertTitle = pending > 0 ? t(`${pending} 条未确认告警`, `${pending} unacknowledged alerts`) : '';
-    if (badge.title !== alertTitle) badge.title = alertTitle;
+    setText('badge-alerts', st.unacknowledged_alerts_count);
+    setClass('badge-alerts', st.unacknowledged_alerts_count > 0 ? 'nav-count alert' : 'nav-count');
 
     if (Array.isArray(s.venue_health)) {
         setHtml('gateway-pills', s.venue_health.map(v => {
@@ -4408,72 +4396,24 @@ function renderRiskStatus(risk) {
     </div>`).join(''));
 }
 
-/** 快照按时间倒序，合并相同事件时保留最近一次，级别、类别、标题、正文和确认状态均需一致。 */
-function groupDeskAlerts(alerts) {
-    const events = new Map();
-    for (const alert of alerts) {
-        const key = JSON.stringify([alert.severity, alert.category, alert.title, alert.message, alert.acknowledged]);
-        const current = events.get(key);
-        if (current) {
-            current.count++;
-            continue;
-        }
-        events.set(key, { alert, count: 1 });
-    }
-    return Array.from(events.values());
-}
-
-// 不同级别同时使用形状与颜色，避免只凭颜色判断。
-const ALERT_ICON_PATHS = {
-    warning: 'M10.25 4.5a2 2 0 0 1 3.5 0l8 14a1.75 1.75 0 0 1-1.5 2.5H3.75a1.75 1.75 0 0 1-1.5-2.5z M12 9v4.5m0 3.5h.01',
-    critical: 'M8 2h8l6 6v8l-6 6H8l-6-6V8z M12 7v6m0 4h.01',
-    info: 'M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0 M12 11v6m0-10h.01'
-};
-
-/** 用不同形状和文字区分级别，标题和说明始终在同一列阅读。 */
-function deskAlertItem({ alert, count }) {
-    const level = String(alert.severity).toLowerCase();
-    const severity = Object.hasOwn(ALERT_ICON_PATHS, level) ? level : 'info';
-    const repeated = count > 1 ? `<span class="alert-count">${t(`${count} 次`, `×${count}`)}</span>` : '';
-    const description = alert.message ? `<p>${escapeHtml(alert.message)}</p>` : '';
-    return `<li class="alert-item" data-level="${severity}">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ALERT_ICON_PATHS[severity]}"/></svg>
-        <div class="alert-content">
-            <div class="alert-title"><strong>${escapeHtml(alert.title)}</strong>${repeated}</div>
-            ${description}
-        </div>
-        <div class="alert-meta">
-            <time>${fmtTime(alert.timestamp_ms)}</time>
-            <span>${localizeSeverity(severity)}</span>
-        </div>
-    </li>`;
-}
-
-/** 切换合并方式只影响本地显示，数量始终对应同一批最近告警。 */
-function renderDeskAlerts(alerts) {
-    const recent = alerts.slice(0, RISK_FEED_LIMIT);
-    const toggle = document.getElementById('group-alerts');
-    toggle.disabled = recent.length === 0;
-    const items = toggle.checked ? groupDeskAlerts(recent) : recent.map(alert => ({ alert, count: 1 }));
-    const summary = t(`最近 ${recent.length} 条`, `Latest ${recent.length}`);
-    const groups = items.length < recent.length ? t(` · ${items.length} 组`, ` · ${items.length} groups`) : '';
-    setText('alert-window', summary + groups);
-    const empty = `<li class="muted">${t('暂无告警通知', 'No recent alerts')}</li>`;
-    setHtml('alert-list', items.map(deskAlertItem).join('') || empty);
-}
-
 /** 用同一份快照刷新三个标签，保留当前选中的告警、拒单或风控状态。 */
 function renderShieldsAndAlerts(risk, alerts) {
     renderRiskStatus(risk);
     const rejected = (risk.recent_rejections || []).slice(0, RISK_FEED_LIMIT);
-    setLabeledRows('risk-rejects-tbody', rejected.map(r => `<tr>
+    setHtml('risk-rejects-tbody', rejected.map(r => `<tr>
         <td class="mono muted">${fmtTime(r.timestamp_ms)}</td>
         <td><span class="tag ${strategyTagClass(r.strategy)}">${escapeHtml(localizeStrategyLabel(r.strategy))}</span></td>
-        <td class="mono route">${escapeHtml(r.route_key)}</td>
+        <td class="mono">${escapeHtml(r.route_key)}</td>
         <td class="neg">${escapeHtml(r.reason)}</td>
     </tr>`).join('') || `<tr><td colspan="4" class="muted">${t('暂无风控拒单记录', 'No recent risk rejections')}</td></tr>`);
 
-    renderDeskAlerts(alerts);
+    const severityColors = { critical: 'tag-negative', warning: 'tag-warning' };
+    setHtml('alerts-tbody', alerts.slice(0, RISK_FEED_LIMIT).map(a => `<tr>
+        <td class="mono muted">${fmtTime(a.timestamp_ms)}</td>
+        <td><span class="tag ${severityColors[a.severity] || 'tag-cyan'}">${localizeSeverity(a.severity)}</span></td>
+        <td><strong>${escapeHtml(a.title)}</strong></td>
+        <td class="muted">${escapeHtml(a.message)}</td>
+    </tr>`).join('') || `<tr><td colspan="4" class="muted">${t('暂无告警通知', 'No recent alerts')}</td></tr>`);
 }
 
 function sandboxStatusBadge(status) {
@@ -4861,9 +4801,6 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    const layout = window.matchMedia(EXPANDED_DESK_NAV);
-    layout.addEventListener('change', () => showDeskNavigation(true));
-    showDeskNavigation(true);
     window.addEventListener('popstate', navigateStrategyHistory);
     document.addEventListener('visibilitychange', handleDeskVisibilityChange);
 

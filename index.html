@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Observation Desk v4.0 — 独立只读实时行情与收益观测终端</title>
-    <link rel="stylesheet" href="/styles.css?v=6.9" />
+    <link rel="stylesheet" href="/styles.css?v=7.0" />
 </head>
 <body>
     <!-- ================= v4.0 Standalone Observation Desk Login Gate ================= -->
@@ -89,10 +89,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 6-7"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">收益与策略</span>
-                                    <span class="nav-hint">净值、盈亏构成、策略运行</span>
-                                </span>
+                                <span class="nav-title">收益与策略</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -120,10 +117,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">持仓与交易</span>
-                                    <span class="nav-hint">交易所账本、对冲风险、执行流水</span>
-                                </span>
+                                <span class="nav-title">持仓与交易</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -149,10 +143,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M3 17l6-6 4 4 8-9M15 6h6v6"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">机会与信号</span>
-                                    <span class="nav-hint">实时机会、算法排名、信号衰减</span>
-                                </span>
+                                <span class="nav-title">机会与信号</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -180,10 +171,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">行情与费率</span>
-                                    <span class="nav-hint">买卖盘口、资金费率、行情连接</span>
-                                </span>
+                                <span class="nav-title">行情与费率</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -207,10 +195,7 @@
                                     stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                 </svg>
-                                <span class="nav-group-copy">
-                                    <span class="nav-title">风险与系统</span>
-                                    <span class="nav-hint">告警拒单、节点延迟、运行负载</span>
-                                </span>
+                                <span class="nav-title">风险与系统</span>
                             </span>
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
@@ -277,9 +262,9 @@
             <div id="admin-breadcrumb-bar" class="admin-page-header">
                 <div class="page-heading">
                     <span id="adm-breadcrumb-path" class="page-category">收益与策略</span>
-                    <h1 id="adm-page-title" class="admin-page-title" tabindex="-1">收益总览</h1>
+                    <h1 id="adm-page-title" class="admin-page-title" aria-describedby="adm-page-desc" tabindex="-1">收益总览</h1>
                 </div>
-                <p id="adm-page-desc" class="admin-page-desc">查看账户净值、累计净利润、今日回撤和策略概况。</p>
+                <p id="adm-page-desc" class="visually-hidden">查看账户净值、累计净利润、今日回撤和策略概况。</p>
             </div>
 
             <div id="cb-banner" class="banner">
@@ -1149,7 +1134,7 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/strategy-records.js?v=6.9"></script>
-    <script src="/desk.js?v=6.9"></script>
+    <script src="/strategy-records.js?v=7.0"></script>
+    <script src="/desk.js?v=7.0"></script>
 </body>
 </html>

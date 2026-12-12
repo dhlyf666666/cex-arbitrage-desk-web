@@ -198,7 +198,8 @@ monitor.renderDeskLiveMonitor({
 });
 assert.equal(counter.textContent, '1 / 2 运行中');
 assert.equal(cards.innerHTML.match(/openStrategyPage\(/g).length, 2);
-assert.match(cards.innerHTML, /<details data-strategy="second">/);
+assert.match(cards.innerHTML, /class="live-strat-card" data-strategy="second"/);
+assert.doesNotMatch(cards.innerHTML, /<details|<summary/);
 assert.doesNotMatch(cards.innerHTML, /data-perm|toggleInstanceEnabled|closeInstancePositions|sellInstanceSpot/);
 
 assert.ok(html.includes('id="view-desk-strategy-records"'));

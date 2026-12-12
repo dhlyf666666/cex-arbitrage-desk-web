@@ -2627,7 +2627,7 @@ function localizeNavigation() {
         const element = document.getElementById(id);
         const [label, hint] = group[language];
         setText(element.querySelector('.nav-group-btn .nav-title'), label);
-        setText(element.querySelector('.nav-hint'), hint);
+        element.querySelector('.nav-group-btn').title = hint;
         for (const button of element.querySelectorAll('.nav-sub-btn')) {
             const page = group.pages[button.dataset.view];
             setText(button.querySelector('.nav-title'), page[language][0]);
@@ -2748,6 +2748,7 @@ function updateDeskHeader(viewId) {
     setText('adm-breadcrumb-path', page.category);
     setText('adm-page-title', page.title);
     setText('adm-page-desc', page.description);
+    document.getElementById('adm-page-title').title = page.description;
 }
 
 /**
@@ -2981,7 +2982,7 @@ function renderGlobalChrome(s) {
     // 账本角标固定显示当前挂单数，避免把历史成交量误读为未完成订单。
     if (s.exchange_ledger) {
         const orders = s.exchange_ledger.open_orders_count;
-        const label = orders == null ? '' : t(`${orders} 挂单`, `${orders} open`);
+        const label = orders > 0 ? t(`${orders} 挂单`, `${orders} open`) : '';
         setText('desk-badge-ex-ledger', label);
     }
     if (s.cluster) {
@@ -3311,28 +3312,6 @@ function describeDeskLiveProximity(lv) {
 }
 
 /**
- * 渲染单套实盘策略卡片内的最近 4 条双所候选差价流水。
- * @param {Array<object>} cands 候选机会数组
- * @param {number} minBps 开单门槛 bps
- * @returns {string}
- */
-function renderDeskCandidateMiniRows(cands, minBps) {
-    if (!Array.isArray(cands) || cands.length === 0) {
-        return `<div class="muted" style="font-size:0.75rem;">${t('等待下一笔双所正净利候选脉冲...', 'Waiting for next positive post-fee spread pulse...')}</div>`;
-    }
-    return cands.slice(0, 4).map(c => {
-        const sym = c.legs?.[0]?.symbol || c.route_key || '--';
-        const edge = Number(c.net_edge_bps || 0);
-        const hit = edge >= minBps;
-        const routeDesc = (c.legs || []).map(l => `${String(l.side).toUpperCase()} ${String(l.exchange).toUpperCase()}`).join(' → ');
-        return `<div class="live-cand-row">` +
-            `<span class="mono">${fmtTime(c.detected_at_ms)} · <strong>${escapeHtml(sym)}</strong> (${escapeHtml(routeDesc)})</span>` +
-            `<span class="mono ${hit ? 'pos' : 'cyan-text'}"><strong>+${fmtNum(edge, 2)} bps</strong> ${hit ? t('达标', 'HIT') : ''}</span>` +
-        `</div>`;
-    }).join('');
-}
-
-/**
  * 判断快照中的策略是否启用且未触发独立亏损停机。
  * @param {object} lv 策略运行快照
  * @returns {boolean} 当前是否处于运行状态
@@ -3342,7 +3321,7 @@ function isStrategyRunning(lv) {
 }
 
 /**
- * 生成实盘策略摘要。列表保留运行状态和门槛，展开后显示节点延迟、资金配额与候选价差。
+ * 列表展示策略状态、门槛和执行节点，详情页补充延迟与资金配额。
  * @param {object} lv 实盘策略快照
  * @param {boolean} inDetail 详情页直接显示诊断内容
  * @returns {string} 策略运行卡片 HTML
@@ -3360,7 +3339,7 @@ function renderDeskSingleLiveCard(lv, inDetail = false) {
     const warning = !stopped && !lv.node_online
         ? `<span class="tag tag-warning">${lv.assigned_node_id ? t('节点离线', 'Offline') : t('待分配节点', 'Pending worker')}</span>`
         : '';
-    const info = `<div class="live-diagnostics">
+    const info = inDetail ? `<div class="live-diagnostics">
         <div class="live-node-strip">
             <span class="mono">${safeId}</span>
             <span class="mono">${escapeHtml(worker + region)}</span>
@@ -3372,9 +3351,8 @@ function renderDeskSingleLiveCard(lv, inDetail = false) {
             <span>${t('监控币对', 'Pairs')} <b>${lv.symbols_count}</b></span>
         </div>
         ${stopped ? '' : `<p class="live-proximity-hint">${escapeHtml(prox.hintText)}</p>`}
-        ${inDetail ? '' : renderDeskCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
-    </div>`;
-    return `<article class="live-strat-card">
+    </div>` : '';
+    return `<article class="live-strat-card" data-strategy="${safeId}">
         <div class="live-strat-head">
             <div>
                 <h3 class="live-strat-title">${inDetail ? t('运行概况', 'Summary') : escapeHtml(localizeName(lv.name))}</h3>
@@ -3395,10 +3373,7 @@ function renderDeskSingleLiveCard(lv, inDetail = false) {
             <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%"></div></div>
         </div>
         ${inDetail ? info : `<div class="live-footer">
-            <details data-strategy="${safeId}">
-                <summary>${t('节点与行情', 'Worker & spreads')}</summary>
-                ${info}
-            </details>
+            <span class="live-worker muted">${escapeHtml(worker)}</span>
             <div class="live-actions">
                 <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${safeId}" onclick="openStrategyPage(this.dataset.id)">
                     ${t('策略详情', 'Details')}
@@ -3507,7 +3482,7 @@ function renderStrategyPage() {
     setText('strategy-title', localizeName(strategy.name));
     setHtml('strategy-summary', renderDeskSingleLiveCard(strategy, true));
     const candidates = strategyPage.tab === 'candidates';
-    setHtml('strategy-tabs', `
+    setTabButtons(document.getElementById('strategy-tabs'), `
         <button type="button" aria-pressed="${candidates}" onclick="setDeskStrategyTab('candidates')">
             ${t('候选差价', 'Spreads')}
         </button>
@@ -3639,31 +3614,25 @@ function renderDeskLivePositionsTable(positions, relevantWallets, exchangeLedger
     }
     setText('desk-live-pos-meta', String(posRows.length));
     const empty = t('当前没有在途仓位', 'No open positions');
-    setLiveRecordRows('desk-live-positions-tbody', posRows.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
+    setLabeledRows('desk-live-positions-tbody', posRows.join('') || `<tr><td colspan="7" class="muted">${empty}</td></tr>`);
     return posRows.length;
 }
 
 /**
- * 实时刷新策略列表时按实例保留已展开的区域和键盘焦点，顺序发生变化时仍对应原策略。
+ * 按策略和操作恢复实时刷新前的键盘焦点，避免重排时跳到相邻策略。
  * @param {string} id 策略列表容器标识
  * @param {string} html 最新的策略列表内容
  */
 function updateStrategyList(id, html) {
     const list = document.getElementById(id);
-    if (list._prevHtml === html) return;
-    const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), item => item.dataset.strategy));
     const focused = document.activeElement;
-    const activeRow = focused.closest('article');
-    const owner = activeRow?.querySelector('details[data-strategy]');
+    const owner = focused.closest('article[data-strategy]')?.dataset.strategy;
     const command = focused.getAttribute('onclick');
-    setHtml(list, html);
-    for (const item of list.querySelectorAll('details[data-strategy]')) {
-        item.open = expanded.has(item.dataset.strategy);
-        if (item.dataset.strategy !== owner?.dataset.strategy) continue;
-        const controls = item.closest('article').querySelectorAll('summary, button');
-        const target = Array.from(controls).find(control => control.getAttribute('onclick') === command);
-        target?.focus({ preventScroll: true });
-    }
+    if (!setHtml(list, html) || !owner) return;
+    const target = Array.from(list.querySelectorAll('button')).find(button =>
+        button.dataset.id === owner && button.getAttribute('onclick') === command
+    );
+    target?.focus({ preventScroll: true });
 }
 
 /**
@@ -3735,7 +3704,7 @@ function renderDeskLiveMergedExecutionsTable(liveList, exchangeLedger) {
     mergedExecs.sort((a, b) => b.ts - a.ts);
     const visibleRows = mergedExecs.slice(0, 25);
     setText('desk-live-exec-meta', t(`最近 ${visibleRows.length}`, `Last ${visibleRows.length}`));
-    setLiveRecordRows('desk-live-execs-tbody', visibleRows.map(row => {
+    setLabeledRows('desk-live-execs-tbody', visibleRows.map(row => {
         if (row.kind === 'venue_trade') {
             const tr = row.trade;
             const pnl = Number(tr.realized_pnl_usd || 0);

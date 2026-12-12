@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Observation Desk v4.0 — 独立只读实时行情与收益观测终端</title>
-    <link rel="stylesheet" href="/styles.css?v=6.6" />
+    <link rel="stylesheet" href="/styles.css?v=6.7" />
 </head>
 <body>
     <!-- ================= v4.0 Standalone Observation Desk Login Gate ================= -->
@@ -235,6 +235,20 @@
             </div>
 
             <main class="workspace">
+                <!-- 策略详情使用工作区全宽，页面滚动和侧边导航均保持可用。 -->
+                <section id="strategy-detail" class="strategy-page panel-stack hidden" aria-labelledby="strategy-title">
+                    <div class="strategy-path">
+                        <button type="button" id="strategy-back" class="btn btn-xs" onclick="history.back()">← 返回</button>
+                        <span class="tag" id="strategy-readonly">只读</span>
+                    </div>
+                    <header class="strategy-heading">
+                        <h1 id="strategy-title" tabindex="-1">策略详情</h1>
+                    </header>
+                    <div id="strategy-summary"></div>
+                    <div id="strategy-tabs" class="inline-seg" role="group" aria-labelledby="strategy-title"></div>
+                    <div id="strategy-content" class="panel-stack"></div>
+                </section>
+
                 <!-- 1.1 总览与机会 -> 收益总览（清爽 4 卡 + 净值曲线与策略实况） -->
                 <section id="view-desk-overview" class="view-pane active">
                     <div class="kpi-strip-4">
@@ -1052,17 +1066,6 @@
         </div>
     </div>
 
-    <!-- ================= 只读实盘单策略完整流水 Sheet ================= -->
-    <div id="modal-desk-live-detail" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-desk-live-title">
-        <div class="modal-card wide">
-            <div class="modal-header glass">
-                <span id="modal-desk-live-title">实盘策略详细流水</span>
-                <button type="button" class="btn btn-xs" onclick="closeModal('modal-desk-live-detail')" aria-label="关闭实盘详情弹窗">关闭</button>
-            </div>
-            <div id="modal-desk-live-body" class="modal-body" style="display:flex;flex-direction:column;gap:16px;"></div>
-        </div>
-    </div>
-
     <!-- ================= Passkey 通行密钥管理弹窗 ================= -->
     <div id="modal-passkeys" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-passkeys-title">
         <div class="modal-card compact">
@@ -1091,6 +1094,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js?v=6.6"></script>
+    <script src="/desk.js?v=6.7"></script>
 </body>
 </html>

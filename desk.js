@@ -1266,6 +1266,7 @@ function roleDisplayLabel(role) {
 }
 
 function showLoginGate(errorMsg = '') {
+    if (strategyPage) leaveStrategyPage();
     wsPausedByVisibility = false;
     if (wsVisibilityHibernateTimer) {
         clearTimeout(wsVisibilityHibernateTimer);
@@ -1480,7 +1481,7 @@ async function refreshPasskeyList() {
     if (!wrap) return;
     wrap.innerHTML = `<div class="muted" style="font-size:var(--text-footnote);">${t('加载中...', 'Loading...')}</div>`;
     try {
-        const r = await apiFetch('/api/desk/auth/passkey/list');
+        const r = await deskFetch('/api/desk/auth/passkey/list');
         const list = Array.isArray(r.passkeys) ? r.passkeys : [];
         if (!list.length) {
             wrap.innerHTML = `<div class="muted" style="font-size:var(--text-footnote);">${t('暂未绑定 Passkey 设备，点击上方按钮即可绑定当前设备。', 'No Passkeys bound yet.')}</div>`;
@@ -1515,7 +1516,7 @@ async function registerNewPasskey() {
     const label = (document.getElementById('passkey-device-label')?.value || '').trim() || (navigator.platform || 'Passkey 设备');
     if (btn) btn.disabled = true;
     try {
-        const opt = await apiFetch('/api/desk/auth/passkey/register/options', {
+        const opt = await deskFetch('/api/desk/auth/passkey/register/options', {
             method: 'POST',
             body: JSON.stringify({ rp_id: window.location.hostname })
         });
@@ -1547,7 +1548,7 @@ async function registerNewPasskey() {
         if (!spki || !authData) {
             throw new Error(t('未能提取 Passkey 公钥数据', 'Failed to extract Passkey public key'));
         }
-        await apiFetch('/api/desk/auth/passkey/register/verify', {
+        await deskFetch('/api/desk/auth/passkey/register/verify', {
             method: 'POST',
             body: JSON.stringify({
                 challenge_id: opt.challenge_id,
@@ -1580,7 +1581,7 @@ async function registerNewPasskey() {
 async function deletePasskey(credentialId) {
     if (!credentialId || !confirm(t('确认解绑该 Passkey 设备吗？', 'Remove this Passkey device?'))) return;
     try {
-        await apiFetch(`/api/desk/auth/passkey/${encodeURIComponent(credentialId)}`, { method: 'DELETE' });
+        await deskFetch(`/api/desk/auth/passkey/${encodeURIComponent(credentialId)}`, { method: 'DELETE' });
         showToast(t('Passkey 已解绑', 'Passkey removed'));
         await refreshPasskeyList();
     } catch (e) {
@@ -2673,6 +2674,7 @@ function updateDeskHeader(viewId) {
  * @param {string} viewId 目标子视图标识
  */
 function switchView(viewId) {
+    if (strategyPage) leaveStrategyPage();
     currentView = viewId;
     document.querySelector('.page-help').open = false;
     const activeGroup = resolveDeskGroupForView(viewId);
@@ -2752,6 +2754,7 @@ function applyLanguage() {
     applyStaticDomTranslation();
     applyAppearance();
     updateDeskHeader(currentView);
+    if (strategyPage) renderStrategyPage();
     renderOppFilterTabs();
     updateDeskUserPill();
     updateWsBadgeText();
@@ -3057,6 +3060,7 @@ function renderAlphaDecayView(decay) {
 function renderActiveView(s) {
     if (!s || !s.stats) return;
     const st = s.stats;
+    if (strategyPage) renderStrategyPage();
     switch (currentView) {
         case 'desk-overview':
             renderOverviewKpis(s);
@@ -3259,10 +3263,10 @@ function isStrategyRunning(lv) {
 /**
  * 生成实盘策略摘要。列表保留运行状态和门槛，展开后显示节点延迟、资金配额与候选价差。
  * @param {object} lv 实盘策略快照
- * @param {boolean} inModal 详情窗口直接显示诊断内容
+ * @param {boolean} inDetail 详情页直接显示诊断内容
  * @returns {string} 策略运行卡片 HTML
  */
-function renderDeskSingleLiveCard(lv, inModal = false) {
+function renderDeskSingleLiveCard(lv, inDetail = false) {
     const safeId = escapeHtml(lv.instance_id);
     const pnl = Number(lv.realized_pnl_usd || 0);
     const prox = describeDeskLiveProximity(lv);
@@ -3287,12 +3291,12 @@ function renderDeskSingleLiveCard(lv, inModal = false) {
             <span>${t('监控币对', 'Pairs')} <b>${lv.symbols_count}</b></span>
         </div>
         ${stopped ? '' : `<p class="live-proximity-hint">${escapeHtml(prox.hintText)}</p>`}
-        ${inModal ? '' : renderDeskCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+        ${inDetail ? '' : renderDeskCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
     </div>`;
     return `<article class="live-strat-card">
         <div class="live-strat-head">
             <div>
-                <h3 class="live-strat-title">${escapeHtml(localizeName(lv.name))}</h3>
+                <h3 class="live-strat-title">${inDetail ? t('运行概况', 'Summary') : escapeHtml(localizeName(lv.name))}</h3>
                 <div class="live-stage">
                     <span class="${stopped ? 'neg' : 'pos'}">${status}</span>
                     <span>${escapeHtml(stage)}</span>${warning}
@@ -3309,13 +3313,13 @@ function renderDeskSingleLiveCard(lv, inModal = false) {
             <div class="live-proximity-top">${escapeHtml(prox.topLabel)}</div>
             <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%"></div></div>
         </div>
-        ${inModal ? info : `<div class="live-footer">
+        ${inDetail ? info : `<div class="live-footer">
             <details data-strategy="${safeId}">
                 <summary>${t('节点与行情', 'Worker & spreads')}</summary>
                 ${info}
             </details>
             <div class="live-actions">
-                <button type="button" class="btn btn-xs btn-tinted" data-id="${safeId}" onclick="openDeskLiveDetailModal(this.dataset.id)">
+                <button type="button" class="btn btn-xs btn-tinted strategy-link" data-id="${safeId}" onclick="openStrategyPage(this.dataset.id)">
                     ${t('策略详情', 'Details')}
                 </button>
             </div>
@@ -3336,18 +3340,118 @@ function formatDeskExecLegsHtml(legs) {
     }).join('<br/>');
 }
 
+// 详情沿用来源页的数据订阅。历史记录只保存导航信息，不写入持仓或交易数据。
+let strategyPage = null;
+
 /**
- * 打开观测台只读单套实盘策略详情 Sheet 弹窗，展示最近 12 条候选差价与 15 条成交流水。
- * @param {string} instanceId 实盘策略实例 ID
+ * 在工作区展示策略详情，记录当前列表位置，便于浏览器后退时恢复。
+ * @param {string} instanceId 目标策略实例
+ * @param {boolean} fromHistory 由浏览器前进进入时复用现有记录
  */
-function openDeskLiveDetailModal(instanceId) {
-    const lv = (latestState?.live_strategies || []).find(x => x.instance_id === instanceId);
-    if (!lv) {
-        switchView('desk-live-monitor');
+function openStrategyPage(instanceId, fromHistory = false) {
+    if (!fromHistory) {
+        history.pushState({ strategyId: instanceId, source: currentView }, '');
+    }
+    strategyPage = { instanceId, scrollY: window.scrollY, tab: 'candidates' };
+    document.getElementById('view-' + currentView).classList.add('hidden');
+    document.getElementById('admin-breadcrumb-bar').classList.add('hidden');
+    document.getElementById('strategy-detail').classList.remove('hidden');
+    window.scrollTo(0, 0);
+    renderStrategyPage();
+    document.getElementById('strategy-title').focus({ preventScroll: true });
+}
+
+/** 切换菜单或退出登录时清理详情内容，移除当前历史记录中的策略标识。 */
+function leaveStrategyPage() {
+    strategyPage = null;
+    if (history.state?.strategyId) history.replaceState(null, '');
+    document.getElementById('strategy-detail').classList.add('hidden');
+    document.getElementById('admin-breadcrumb-bar').classList.remove('hidden');
+    document.getElementById('view-' + currentView).classList.remove('hidden');
+    setText('strategy-title', '');
+    setHtml('strategy-summary', '');
+    setHtml('strategy-tabs', '');
+    setHtml('strategy-content', '');
+}
+
+/**
+ * 后退时将焦点放回同一策略的详情入口，前进时按当前会话重新读取详情。
+ * @param {PopStateEvent} event 浏览器历史导航事件
+ */
+function navigateStrategyHistory(event) {
+    if (document.getElementById('app-shell').classList.contains('hidden')) return;
+    const target = event.state;
+    if (target?.strategyId) {
+        if (currentView !== target.source) switchView(target.source);
+        openStrategyPage(target.strategyId, true);
+    } else if (strategyPage) {
+        const { instanceId, scrollY } = strategyPage;
+        leaveStrategyPage();
+        const source = document.getElementById('view-' + currentView);
+        const links = source.querySelectorAll('.strategy-link');
+        const origin = Array.from(links).find(link => link.dataset.id === instanceId);
+        origin?.focus({ preventScroll: true });
+        window.scrollTo(0, scrollY);
+    }
+}
+
+/** 根据来源页设置返回按钮，切换语言时保留导航路径。 */
+function updateStrategyBackLabel() {
+    const source = (isEn() ? DESK_PAGE_META_EN : DESK_PAGE_META)[currentView];
+    setText('strategy-back', t('← 返回' + source.title, '← Back to ' + source.title));
+}
+
+/**
+ * 切换详情分组并将焦点移回选中的按钮。
+ * @param {string} tab 候选差价或成交流水的分组标识
+ */
+function setDeskStrategyTab(tab) {
+    strategyPage.tab = tab;
+    renderStrategyPage();
+    document.querySelector('#strategy-tabs [aria-pressed="true"]').focus({ preventScroll: true });
+}
+
+/** 按当前订阅刷新单策略实况，策略离开实盘范围时清空旧数据。 */
+function renderStrategyPage() {
+    updateStrategyBackLabel();
+    setText('strategy-readonly', t('只读', 'Read only'));
+    const strategy = latestState?.live_strategies?.find(item => item.instance_id === strategyPage.instanceId);
+    if (!strategy) {
+        setText('strategy-title', t('策略详情', 'Strategy details'));
+        setHtml('strategy-summary', `<p class="muted" role="status">${t('暂无该策略的实盘数据', 'No live data for this strategy')}</p>`);
+        setHtml('strategy-tabs', '');
+        setHtml('strategy-content', '');
         return;
     }
+    setText('strategy-title', localizeName(strategy.name));
+    setHtml('strategy-summary', renderDeskSingleLiveCard(strategy, true));
+    const candidates = strategyPage.tab === 'candidates';
+    setHtml('strategy-tabs', `
+        <button type="button" aria-pressed="${candidates}" onclick="setDeskStrategyTab('candidates')">
+            ${t('候选差价', 'Spreads')}
+        </button>
+        <button type="button" aria-pressed="${!candidates}" onclick="setDeskStrategyTab('trades')">
+            ${t('成交流水', 'Fills')}
+        </button>`);
+    const content = candidates ? buildDeskCandidateTable(strategy) : buildDeskExecutionTable(strategy);
+    if (setHtml('strategy-content', content)) {
+        // 窄屏将每笔记录分行显示，字段名直接取自当前语言的表头。
+        for (const table of document.querySelectorAll('#strategy-content table')) {
+            const headers = table.querySelectorAll('th');
+            for (const cell of table.querySelectorAll('td:not([colspan])')) {
+                cell.dataset.label = headers[cell.cellIndex].textContent;
+            }
+        }
+    }
+}
+
+/**
+ * 生成当前实盘策略最近捕获的候选价差表。
+ * @param {object} lv 策略实况
+ * @returns {string} 价差与触发状态表格
+ */
+function buildDeskCandidateTable(lv) {
     const minBps = Number(lv.min_net_spread_bps || 0);
-    setText('modal-desk-live-title', `${localizeName(lv.name)} (${lv.instance_id})`);
     const candRows = (lv.recent_candidates || []).map(c => {
         const sym = c.legs?.[0]?.symbol || '--';
         const edge = Number(c.net_edge_bps || 0);
@@ -3356,12 +3460,31 @@ function openDeskLiveDetailModal(instanceId) {
         return `<tr>
             <td class="mono muted">${fmtTime(c.detected_at_ms)}</td>
             <td class="mono"><strong>${escapeHtml(sym)}</strong></td>
-            <td class="mono">${escapeHtml(route)}</td>
+            <td class="mono route">${escapeHtml(route)}</td>
             <td class="num mono ${hit ? 'pos' : 'cyan-text'}"><strong>+${fmtNum(edge, 2)} bps</strong></td>
             <td><span class="tag ${hit ? 'tag-positive' : 'tag'}">${hit ? t('达标', 'QUALIFIED') : t('低于门槛', 'SUB-THRESHOLD')}</span></td>
         </tr>`;
     }).join('') || `<tr><td colspan="5" class="muted">${t('暂无近期同路由候选差价记录', 'No recent candidate spreads')}</td></tr>`;
 
+    return `<div class="panel">
+        <div class="panel-body flush table-scroll">
+            <table>
+                <thead><tr>
+                    <th>${t('时间', 'Time')}</th><th>${t('币对', 'Pair')}</th><th>${t('双腿报价', 'Legs')}</th>
+                    <th class="num">${t('扣费净差价', 'Net Edge')}</th><th>${t('状态', 'Gate')}</th>
+                </tr></thead>
+                <tbody>${candRows}</tbody>
+            </table>
+        </div>
+    </div>`;
+}
+
+/**
+ * 生成当前实盘策略的专属成交流水表。
+ * @param {object} lv 策略实况
+ * @returns {string} 成交与净盈亏表格
+ */
+function buildDeskExecutionTable(lv) {
     const execRows = (lv.recent_executions || []).map(ex => {
         const pnl = Number(ex.realized_pnl_usd || 0);
         return `<tr>
@@ -3373,16 +3496,18 @@ function openDeskLiveDetailModal(instanceId) {
         </tr>`;
     }).join('') || `<tr><td colspan="5" class="muted">${t('暂无成交记录', 'No executions yet')}</td></tr>`;
 
-    setHtml('modal-desk-live-body', `${renderDeskSingleLiveCard(lv, true)}
-        <div class="panel">
-            <div class="panel-header"><span class="panel-title">${t('最近双所候选差价明细 (Top 12)', 'Recent Candidate Spreads (Top 12)')}</span></div>
-            <div class="panel-body flush table-scroll"><table><thead><tr><th>${t('时间', 'Time')}</th><th>${t('币对', 'Pair')}</th><th>${t('双腿报价', 'Legs')}</th><th class="num">${t('扣费净差价', 'Net Edge')}</th><th>${t('状态', 'Gate')}</th></tr></thead><tbody>${candRows}</tbody></table></div>
+    return `<div class="panel">
+        <div class="panel-body flush table-scroll">
+            <table>
+                <thead><tr>
+                    <th>${t('时间', 'Time')}</th><th>${t('双腿成交均价与数量', 'Leg Fills')}</th>
+                    <th class="num">${t('耗时', 'Latency')}</th><th class="num">${t('手续费', 'Fees')}</th>
+                    <th class="num">${t('净盈亏', 'Net PnL')}</th>
+                </tr></thead>
+                <tbody>${execRows}</tbody>
+            </table>
         </div>
-        <div class="panel">
-            <div class="panel-header"><span class="panel-title">${t('本策略专属成交流水 (Top 15)', 'Strategy Executions (Top 15)')}</span></div>
-            <div class="panel-body flush table-scroll"><table><thead><tr><th>${t('时间', 'Time')}</th><th>${t('双腿成交均价与数量', 'Leg Fills')}</th><th class="num">${t('耗时', 'Latency')}</th><th class="num">${t('手续费', 'Fees')}</th><th class="num">${t('净盈亏', 'Net PnL')}</th></tr></thead><tbody>${execRows}</tbody></table></div>
-        </div>`);
-    openModal('modal-desk-live-detail');
+    </div>`;
 }
 
 /**
@@ -3753,8 +3878,8 @@ function renderDeskInstances(instances) {
         const visible = symbols.slice(0, 6).map(escapeHtml).join(', ');
         const more = symbols.length > 6 ? ` +${symbols.length - 6}` : '';
         const liveBtn = isLive
-            ? `<button type="button" class="tip-pill-btn" data-id="${escapeHtml(i.instance_id)}"
-                onclick="openDeskLiveDetailModal(this.dataset.id)">${t('查看实况 →', 'Live Detail →')}</button>`
+            ? `<button type="button" class="tip-pill-btn strategy-link" data-id="${escapeHtml(i.instance_id)}"
+                onclick="openStrategyPage(this.dataset.id)">${t('查看实况 →', 'Live Detail →')}</button>`
             : '';
         return `<tr>
             <td>
@@ -4612,6 +4737,7 @@ window.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
+    window.addEventListener('popstate', navigateStrategyHistory);
     document.addEventListener('visibilitychange', handleDeskVisibilityChange);
 
     updateApiOriginBadge();

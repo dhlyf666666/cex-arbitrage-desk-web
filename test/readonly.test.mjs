@@ -101,7 +101,9 @@ for (const splitViewId of [
 }
 assert.ok(
     html.includes('id="desk-live-cards-grid"')
-        && html.includes('id="modal-desk-live-detail"')
+        && html.includes('<section id="strategy-detail"')
+        && html.includes('id="strategy-back"')
+        && !html.includes('id="modal-desk-live-detail"')
         && html.includes('id="desk-exl-positions-tbody"')
         && html.includes('id="desk-exl-orders-tbody"')
         && html.includes('id="desk-exl-trades-tbody"')
@@ -148,7 +150,7 @@ monitor.renderDeskLiveMonitor({
     ]
 });
 assert.equal(counter.textContent, '1 / 2 运行中');
-assert.equal(cards.innerHTML.match(/openDeskLiveDetailModal\(/g).length, 2);
+assert.equal(cards.innerHTML.match(/openStrategyPage\(/g).length, 2);
 assert.match(cards.innerHTML, /<details data-strategy="second">/);
 assert.doesNotMatch(cards.innerHTML, /data-perm|toggleInstanceEnabled|closeInstancePositions|sellInstanceSpot/);
 

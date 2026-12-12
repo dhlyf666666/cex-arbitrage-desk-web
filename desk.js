@@ -145,7 +145,7 @@ function configureDeskApiPrompt() {
  */
 const DESK_MENU_GROUPS = {
     'dgrp-overview': ['desk-overview', 'desk-live-monitor', 'desk-opportunities', 'desk-leaderboard', 'desk-quant'],
-    'dgrp-portfolio': ['desk-derivatives', 'desk-oms', 'desk-waterfall', 'desk-decay'],
+    'dgrp-portfolio': ['desk-exchange-ledger', 'desk-derivatives', 'desk-oms', 'desk-waterfall', 'desk-decay'],
     'dgrp-markets': ['desk-market', 'desk-funding'],
     'dgrp-system': ['desk-shields', 'desk-fleet', 'desk-ws', 'desk-cluster']
 };
@@ -189,6 +189,11 @@ const DESK_PAGE_META = {
         path: '总览与机会 / 量化验真与模型',
         title: '量化验真与模型',
         desc: '观测规则与自进化 GBDT 量化策略在 15 分钟持仓到期后的真实扣费模拟胜率。'
+    },
+    'desk-exchange-ledger': {
+        path: '持仓与账单 / 交易所订单与仓位',
+        title: '交易所订单与仓位',
+        desc: '只读同步各交易所实盘账户的真实合约持仓、当前挂单、历史委托订单与撮合成交明细。'
     },
     'desk-derivatives': {
         path: '持仓与账单 / 期现对冲持仓',
@@ -268,6 +273,11 @@ const DESK_PAGE_META_EN = {
         title: 'Quant Markout & GBDT',
         desc: 'Track 15-minute post-fee markout win rates and pure-Rust GBDT model generation.'
     },
+    'desk-exchange-ledger': {
+        path: 'Portfolio & Ledger / Orders & Positions',
+        title: 'Exchange Orders, Fills & Positions',
+        desc: 'Read-only synchronized open and historical orders, trade fills, and live futures positions from exchanges.'
+    },
     'desk-derivatives': {
         path: 'Portfolio & Ledger / Hedged Positions',
         title: 'Hedged Positions',
@@ -331,6 +341,7 @@ const I18N = {
         dnav_opportunities: '实时机会信号',
         dnav_leaderboard: '算法对比榜单',
         dnav_quant: '量化验真与模型',
+        dnav_exchange_ledger: '交易所订单与仓位',
         dnav_derivatives: '期现对冲持仓',
         dnav_oms: '历史成交流水',
         dnav_waterfall: '收益构成账单',
@@ -357,6 +368,7 @@ const I18N = {
         dnav_opportunities: 'Live Signals',
         dnav_leaderboard: 'Leaderboard',
         dnav_quant: 'Quant Markout',
+        dnav_exchange_ledger: 'Orders & Positions',
         dnav_derivatives: 'Hedged Positions',
         dnav_oms: 'Trade Blotter',
         dnav_waterfall: 'PnL Breakdown',
@@ -2598,6 +2610,10 @@ function renderGlobalChrome(s) {
     } else if (Array.isArray(s.instances)) {
         setText('desk-badge-live', s.instances.filter(i => i.stage === 'production_live' || i.stage === 'canary_live').length);
     }
+    if (s.exchange_ledger) {
+        const activeCount = Number(s.exchange_ledger.open_positions_count || 0) + Number(s.exchange_ledger.open_orders_count || 0);
+        setText('desk-badge-ex-ledger', activeCount > 0 ? activeCount : Number(s.exchange_ledger.total_trades_count || 0));
+    }
     if (s.cluster) {
         setText('badge-shards', s.cluster.worker_shards_count);
     }
@@ -2786,6 +2802,9 @@ function renderActiveView(s) {
             break;
         case 'desk-ws':
             if (s.subscriptions) renderWsShards(s.subscriptions);
+            break;
+        case 'desk-exchange-ledger':
+            renderDeskExchangeLedger(s);
             break;
         case 'desk-derivatives':
             renderPositions(s.positions || []);
@@ -3101,7 +3120,7 @@ function openDeskLiveDetailModal(instanceId) {
  * @param {Array<object>} relevantWallets 实盘关联交易所钱包快照
  * @returns {number} 活跃持仓总数
  */
-function renderDeskLivePositionsTable(positions, relevantWallets) {
+function renderDeskLivePositionsTable(positions, relevantWallets, exchangeLedger) {
     const openPos = (positions || []).filter(p => p.status === 'open');
     const posRows = openPos.map(p => {
         const net = Number(p.net_pnl_usd || 0);
@@ -3115,17 +3134,36 @@ function renderDeskLivePositionsTable(positions, relevantWallets) {
             <td><span class="tag tag-positive">${t('持仓中', 'OPEN')}</span></td>
         </tr>`;
     });
-    for (const w of relevantWallets) {
-        for (const [sym, qtyRaw] of Object.entries(w.perp_positions || {})) {
-            const qty = Number(qtyRaw || 0);
-            if (Math.abs(qty) <= 1e-7) continue;
+    const syncedPositions = exchangeLedger?.positions || [];
+    if (syncedPositions.length > 0) {
+        for (const sp of syncedPositions) {
+            const upnl = Number(sp.unrealized_pnl_usd || 0);
+            const fund = Number(sp.cumulative_funding_usd || 0);
+            const isLong = String(sp.direction).toUpperCase() === 'LONG';
+            const legTxt = `${sp.quantity} ($${fmtNum(sp.entry_price, 4)} → $${fmtNum(sp.mark_price, 4)})`;
             posRows.push(`<tr>
-                <td><strong>${escapeHtml(sym)}</strong> · ${escapeHtml(String(w.exchange).toUpperCase())}</td>
-                <td class="mono">${qty > 0 ? `LONG ${qty}` : '--'}</td>
-                <td class="mono">${qty < 0 ? `SHORT ${Math.abs(qty)}` : '--'}</td>
-                <td class="num mono">--</td><td class="num mono">--</td><td class="num mono">--</td>
-                <td><span class="tag tag-cyan">${t('账户实时同步', 'SYNCED')}</span></td>
+                <td><strong>${escapeHtml(sp.symbol)}</strong> · ${escapeHtml(String(sp.exchange).toUpperCase())} (${sp.leverage}x)</td>
+                <td class="mono">${isLong ? legTxt : '--'}</td>
+                <td class="mono">${!isLong ? legTxt : '--'}</td>
+                <td class="num mono">$${fmtNum(sp.notional_usd, 2)}</td>
+                <td class="num mono ${fund >= 0 ? 'pos' : 'neg'}">${fund >= 0 ? '+' : ''}$${fmtNum(fund, 4)}</td>
+                <td class="num mono ${upnl >= 0 ? 'pos' : 'neg'}"><strong>${upnl >= 0 ? '+' : ''}$${fmtNum(upnl, 4)}</strong></td>
+                <td><span class="tag tag-positive">${t('交易所实盘仓位', 'EXCHANGE LIVE')}</span></td>
             </tr>`);
+        }
+    } else {
+        for (const w of relevantWallets) {
+            for (const [sym, qtyRaw] of Object.entries(w.perp_positions || {})) {
+                const qty = Number(qtyRaw || 0);
+                if (Math.abs(qty) <= 1e-7) continue;
+                posRows.push(`<tr>
+                    <td><strong>${escapeHtml(sym)}</strong> · ${escapeHtml(String(w.exchange).toUpperCase())}</td>
+                    <td class="mono">${qty > 0 ? `LONG ${qty}` : '--'}</td>
+                    <td class="mono">${qty < 0 ? `SHORT ${Math.abs(qty)}` : '--'}</td>
+                    <td class="num mono">--</td><td class="num mono">--</td><td class="num mono">--</td>
+                    <td><span class="tag tag-cyan">${t('账户实时同步', 'SYNCED')}</span></td>
+                </tr>`);
+            }
         }
     }
     setText('desk-live-pos-meta', t(`${posRows.length} 个在途仓位`, `${posRows.length} Active Position(s)`));
@@ -3162,7 +3200,7 @@ function renderDeskLiveMonitor(s) {
         ? relevantWallets.map(w => `${String(w.exchange).toUpperCase()} $${fmtNum(w.estimated_equity_usd, 2)}`).join(' · ')
         : t('等待同步实盘余额...', 'Waiting for live balance sync...'));
 
-    const posCount = renderDeskLivePositionsTable(s.positions || [], relevantWallets);
+    const posCount = renderDeskLivePositionsTable(s.positions || [], relevantWallets, s.exchange_ledger);
     const totalFilled = liveList.reduce((a, l) => a + Number(l.filled_trades_count || 0), 0);
     const totalRb = liveList.reduce((a, l) => a + Number(l.rolled_back_trades_count || 0), 0);
     const totalScanned = liveList.reduce((a, l) => a + Number(l.candidates_scanned_count || 0), 0);
@@ -3180,14 +3218,42 @@ function renderDeskLiveMonitor(s) {
         : `<div class="panel" style="grid-column:1 / -1;"><div class="panel-body muted">${t('当前暂无处于实盘阶段的策略实例。', 'No ProductionLive or CanaryLive strategies active.')}</div></div>`
     );
 
+    renderDeskLiveMergedExecutionsTable(liveList, s.exchange_ledger);
+}
+
+/**
+ * 渲染观测台实盘页下方的合并成交记录表（优先展示策略双腿成交，无策略成交时自动回退展示交易所同步的真实成交记录）。
+ * @param {Array<object>} liveList 实盘策略列表
+ * @param {object} [exchangeLedger] 跨交易所已脱敏账本快照
+ */
+function renderDeskLiveMergedExecutionsTable(liveList, exchangeLedger) {
     const mergedExecs = [];
     for (const lv of liveList) {
         for (const ex of (lv.recent_executions || [])) {
-            mergedExecs.push({ stratName: lv.name, stratId: lv.instance_id, exec: ex });
+            mergedExecs.push({ kind: 'bot', ts: Number(ex.timestamp_ms || 0), stratName: lv.name, stratId: lv.instance_id, exec: ex });
         }
     }
-    mergedExecs.sort((a, b) => Number(b.exec.timestamp_ms || 0) - Number(a.exec.timestamp_ms || 0));
+    if (mergedExecs.length === 0 && Array.isArray(exchangeLedger?.trades)) {
+        for (const tr of exchangeLedger.trades.slice(0, 20)) {
+            mergedExecs.push({ kind: 'venue_trade', ts: Number(tr.timestamp_ms || 0), trade: tr });
+        }
+    }
+    mergedExecs.sort((a, b) => b.ts - a.ts);
     setHtml('desk-live-execs-tbody', mergedExecs.slice(0, 25).map(row => {
+        if (row.kind === 'venue_trade') {
+            const tr = row.trade;
+            const pnl = Number(tr.realized_pnl_usd || 0);
+            const sideCls = tr.side === 'buy' ? 'pos' : 'cyan-text';
+            return `<tr>
+                <td class="mono muted">${fmtTime(tr.timestamp_ms)}</td>
+                <td><strong>${escapeHtml(String(tr.exchange).toUpperCase())} ${t('交易所成交同步', 'Exchange Fill')}</strong><div class="mono muted" style="font-size:0.75rem;">#${escapeHtml(tr.trade_id)}</div></td>
+                <td class="mono"><strong class="${sideCls}">${escapeHtml(String(tr.side).toUpperCase())}</strong> ${escapeHtml(tr.symbol)} (${escapeHtml(tr.role)}) @ $${fmtNum(tr.price, 4)} × ${tr.qty}</td>
+                <td class="num mono">--</td>
+                <td class="num mono">${fmtNum(tr.fee, 5)} ${escapeHtml(tr.fee_asset)}</td>
+                <td class="num mono ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
+                <td><span class="tag tag-positive">FILLED</span></td>
+            </tr>`;
+        }
         const ex = row.exec;
         const pnl = Number(ex.realized_pnl_usd || 0);
         return `<tr>
@@ -3200,6 +3266,176 @@ function renderDeskLiveMonitor(s) {
             <td><span class="tag ${ex.status === 'filled' ? 'tag-positive' : 'tag-warning'}">${escapeHtml(String(ex.status).toUpperCase())}</span></td>
         </tr>`;
     }).join('') || `<tr><td colspan="7" class="muted">${t('暂无实盘成交回报 — 可在上方策略卡片实时观察盘口最高差价距触发线的进度。', 'No live executions yet — watch real-time spread proximity to trigger bar in the cards above.')}</td></tr>`);
+}
+
+let deskLedgerSection = 'all';
+
+/**
+ * 切换观测台「交易所订单与仓位」页内的只读分段聚焦模块（全部 / 实时仓位 / 委托订单 / 成交记录）。
+ * @param {string} sec 模块标识
+ */
+function setDeskLedgerSection(sec) {
+    deskLedgerSection = sec;
+    document.querySelectorAll('#desk-exl-seg button[data-sec]').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-sec') === sec);
+    });
+    onDeskLedgerFilterChange();
+}
+
+/**
+ * 响应观测台交易所账本筛选变化并重绘只读仓位、委托订单与成交明细表。
+ */
+function onDeskLedgerFilterChange() {
+    if (latestState) {
+        renderDeskExchangeLedger(latestState);
+    }
+}
+
+/**
+ * 将委托订单状态映射为只读观测台语义胶囊样式与可读文案。
+ * @param {string} rawStatus 原始状态
+ * @returns {{cls: string, label: string, bucket: string}}
+ */
+function classifyDeskLedgerOrderStatus(rawStatus) {
+    const st = String(rawStatus || '').toUpperCase();
+    if (st === 'OPEN' || st === 'NEW' || st === 'PARTIALLY_FILLED') {
+        return {
+            cls: 'tag-cyan',
+            label: st === 'PARTIALLY_FILLED' ? t('部分成交挂单中', 'PARTIAL OPEN') : t('挂单中', 'OPEN'),
+            bucket: 'open'
+        };
+    }
+    if (st === 'FILLED') {
+        return { cls: 'tag-positive', label: t('已全部成交', 'FILLED'), bucket: 'filled' };
+    }
+    if (st === 'REJECTED') {
+        return { cls: 'tag-negative', label: t('交易所拒单', 'REJECTED'), bucket: 'canceled' };
+    }
+    return { cls: '', label: t('已撤单 / 过期', 'CANCELED'), bucket: 'canceled' };
+}
+
+/**
+ * 渲染观测台只读「交易所订单与仓位」专页。
+ * @param {object} s 全局只读快照
+ */
+function renderDeskExchangeLedger(s) {
+    const lg = s.exchange_ledger || {};
+    const venueFilter = document.getElementById('desk-exl-venue')?.value || 'all';
+    const ordStFilter = document.getElementById('desk-exl-order-status')?.value || 'all';
+    const kw = (document.getElementById('desk-exl-search')?.value || '').trim().toUpperCase();
+
+    const upnl = Number(lg.total_unrealized_pnl_usd || 0);
+    const rpnl = Number(lg.total_realized_pnl_usd || 0);
+    setText('desk-exl-pos-cnt', t(`${lg.open_positions_count || 0} 个`, `${lg.open_positions_count || 0} Open`));
+    setText('desk-exl-pos-notional', t(`总名义持仓敞口: $${fmtNum(lg.total_position_notional_usd || 0, 2)}`, `Total Notional: $${fmtNum(lg.total_position_notional_usd || 0, 2)}`));
+    setText('desk-exl-upnl', `${upnl >= 0 ? '+' : ''}$${fmtNum(upnl, 4)}`);
+    setClass('desk-exl-upnl', `kpi-value ${upnl >= 0 ? 'pos' : 'neg'}`);
+    setText('desk-exl-sync-time', lg.last_synced_at_ms
+        ? t(`最近自动同步: ${fmtTime(lg.last_synced_at_ms)} (每 20s 刷新)`, `Last Synced: ${fmtTime(lg.last_synced_at_ms)}`)
+        : t('等待首次同步实盘账本...', 'Waiting for initial ledger sync...'));
+    setText('desk-exl-orders-cnt', `${lg.open_orders_count || 0} / ${lg.total_orders_count || 0}`);
+    setText('desk-exl-trades-cnt', t(`${lg.total_trades_count || 0} 笔 (${rpnl >= 0 ? '+' : ''}$${fmtNum(rpnl, 2)})`, `${lg.total_trades_count || 0} (${rpnl >= 0 ? '+' : ''}$${fmtNum(rpnl, 2)})`));
+    setText('desk-exl-fees-sub', t(`累计成交手续费: $${fmtNum(lg.total_fees_usd || 0, 4)}`, `Cumulative Fees: $${fmtNum(lg.total_fees_usd || 0, 4)}`));
+
+    const statuses = lg.account_statuses || [];
+    setHtml('desk-exl-status-pills', statuses.map(st => {
+        const cls = st.sync_ok ? 'tag-positive' : 'tag-warning';
+        const txt = st.sync_ok
+            ? `${String(st.exchange).toUpperCase()} · ${t(`仓位 ${st.open_positions_count} / 委托 ${st.synced_orders_count} / 成交 ${st.synced_trades_count}`, `Pos ${st.open_positions_count} / Ord ${st.synced_orders_count} / Fill ${st.synced_trades_count}`)}`
+            : `${String(st.exchange).toUpperCase()} · ${t('同步受限', 'Sync Restricted')}`;
+        return `<span class="tag ${cls} mono">${escapeHtml(txt)}</span>`;
+    }).join('') || `<span class="muted" style="font-size:0.8125rem;">${t('自动只读镜像各实盘交易所的委托订单、成交明细与实时持仓。', 'Read-only mirror of live exchange orders, trade fills, and futures positions.')}</span>`);
+
+    const pEl = document.getElementById('desk-exl-panel-positions');
+    const oEl = document.getElementById('desk-exl-panel-orders');
+    const tEl = document.getElementById('desk-exl-panel-trades');
+    if (pEl) pEl.style.display = (deskLedgerSection === 'all' || deskLedgerSection === 'positions') ? '' : 'none';
+    if (oEl) oEl.style.display = (deskLedgerSection === 'all' || deskLedgerSection === 'orders') ? '' : 'none';
+    if (tEl) tEl.style.display = (deskLedgerSection === 'all' || deskLedgerSection === 'trades') ? '' : 'none';
+
+    const matchFilter = (ex, sym, id1, id2) => {
+        if (venueFilter !== 'all' && String(ex).toLowerCase() !== venueFilter) return false;
+        if (!kw) return true;
+        return String(sym || '').toUpperCase().includes(kw)
+            || String(id1 || '').toUpperCase().includes(kw)
+            || String(id2 || '').toUpperCase().includes(kw);
+    };
+
+    const filtPos = (lg.positions || []).filter(p => matchFilter(p.exchange, p.symbol, p.direction, ''));
+    const filtOrd = (lg.orders || []).filter(o => {
+        if (!matchFilter(o.exchange, o.symbol, o.order_id, o.client_order_id)) return false;
+        return ordStFilter === 'all' || classifyDeskLedgerOrderStatus(o.status).bucket === ordStFilter;
+    });
+    const filtTrd = (lg.trades || []).filter(tr => matchFilter(tr.exchange, tr.symbol, tr.trade_id, tr.order_id));
+
+    renderDeskExchangePositionsRows(filtPos);
+    renderDeskExchangeOrdersRows(filtOrd);
+    renderDeskExchangeTradesRows(filtTrd);
+}
+
+function renderDeskExchangePositionsRows(positions) {
+    setText('desk-exl-pos-meta', t(`${positions.length} 个在途仓位`, `${positions.length} Open Position(s)`));
+    setHtml('desk-exl-positions-tbody', positions.map(p => {
+        const isLong = String(p.direction).toUpperCase() === 'LONG';
+        const upnl = Number(p.unrealized_pnl_usd || 0);
+        const fund = Number(p.cumulative_funding_usd || 0);
+        const liqTxt = p.liquidation_price != null ? `$${fmtNum(p.liquidation_price, 4)}` : '--';
+        return `<tr>
+            <td><strong>${escapeHtml(String(p.exchange).toUpperCase())}</strong></td>
+            <td><strong class="mono">${escapeHtml(p.symbol)}</strong><div class="muted" style="font-size:0.75rem;">${escapeHtml(String(p.margin_mode).toUpperCase())} · ${t('保证金', 'Margin')} $${fmtNum(p.margin_used_usd, 2)}</div></td>
+            <td><span class="tag ${isLong ? 'tag-positive' : 'tag-warning'} mono">${isLong ? 'LONG' : 'SHORT'} · ${fmtNum(p.leverage, 1)}x</span></td>
+            <td class="num mono"><strong>${p.quantity}</strong><div class="muted" style="font-size:0.75rem;">$${fmtNum(p.notional_usd, 2)}</div></td>
+            <td class="num mono">$${fmtNum(p.entry_price, 4)} → $${fmtNum(p.mark_price, 4)}</td>
+            <td class="num mono">${liqTxt}</td>
+            <td class="num mono ${fund >= 0 ? 'pos' : 'neg'}">${fund >= 0 ? '+' : ''}$${fmtNum(fund, 4)}</td>
+            <td class="num mono ${upnl >= 0 ? 'pos' : 'neg'}"><strong>${upnl >= 0 ? '+' : ''}$${fmtNum(upnl, 4)}</strong></td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="8" class="muted">${t('各实盘交易所当前均无在途合约持仓。', 'No open futures positions across connected live exchanges.')}</td></tr>`);
+}
+
+function renderDeskExchangeOrdersRows(orders) {
+    setText('desk-exl-orders-meta', t(`${orders.length} 笔委托单`, `${orders.length} Order(s)`));
+    setHtml('desk-exl-orders-tbody', orders.map(o => {
+        const stInfo = classifyDeskLedgerOrderStatus(o.status);
+        const isBuy = o.side === 'buy';
+        const cid = String(o.client_order_id || '');
+        const isBot = cid.toLowerCase().startsWith('arb') || cid.toLowerCase().startsWith('hl-');
+        const srcTag = isBot
+            ? `<span class="tag tag-cyan">${t('系统策略单', 'Bot')}</span>`
+            : `<span class="muted">${t('交易所委托', 'Venue')}</span>`;
+        const avgTxt = Number(o.avg_fill_price || 0) > 0 ? `$${fmtNum(o.avg_fill_price, 4)}` : '--';
+        return `<tr>
+            <td class="mono muted">${fmtTime(o.updated_at_ms || o.created_at_ms)}</td>
+            <td><strong>${escapeHtml(String(o.exchange).toUpperCase())}</strong> · <span class="tag">${o.instrument === 'spot' ? t('现货', 'Spot') : t('永续', 'Perp')}</span></td>
+            <td class="mono"><strong>${escapeHtml(o.symbol)}</strong></td>
+            <td><span class="mono ${isBuy ? 'pos' : 'cyan-text'}"><strong>${isBuy ? 'BUY' : 'SELL'}</strong></span> · <span class="mono muted">${escapeHtml(o.order_type)}${o.reduce_only ? ' (RO)' : ''}</span></td>
+            <td class="num mono">$${fmtNum(o.price, 4)} / ${avgTxt}</td>
+            <td class="num mono">${o.executed_qty} / ${o.orig_qty}</td>
+            <td class="num mono">$${fmtNum(o.notional_usd, 2)}</td>
+            <td class="mono">#${escapeHtml(o.order_id)} ${srcTag}</td>
+            <td><span class="tag ${stInfo.cls}">${stInfo.label}</span></td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="9" class="muted">${t('当前筛选条件下暂无交易所委托订单。', 'No exchange orders found matching current filter.')}</td></tr>`);
+}
+
+function renderDeskExchangeTradesRows(trades) {
+    setText('desk-exl-trades-meta', t(`${trades.length} 笔成交明细`, `${trades.length} Fill(s)`));
+    setHtml('desk-exl-trades-tbody', trades.map(tr => {
+        const isBuy = tr.side === 'buy';
+        const pnl = Number(tr.realized_pnl_usd || 0);
+        const roleCls = tr.role === 'MAKER' ? 'tag-positive' : 'tag';
+        return `<tr>
+            <td class="mono muted">${fmtTime(tr.timestamp_ms)}</td>
+            <td><strong>${escapeHtml(String(tr.exchange).toUpperCase())}</strong> · <span class="tag">${tr.instrument === 'spot' ? t('现货', 'Spot') : t('永续', 'Perp')}</span></td>
+            <td class="mono"><strong>${escapeHtml(tr.symbol)}</strong></td>
+            <td><span class="mono ${isBuy ? 'pos' : 'cyan-text'}"><strong>${isBuy ? 'BUY' : 'SELL'}</strong></span> <span class="tag ${roleCls} mono">${escapeHtml(tr.role)}</span></td>
+            <td class="num mono">$${fmtNum(tr.price, 4)} × ${tr.qty}</td>
+            <td class="num mono">$${fmtNum(tr.quote_qty_usd, 2)}</td>
+            <td class="num mono">${fmtNum(tr.fee, 5)} ${escapeHtml(tr.fee_asset)}</td>
+            <td class="num mono ${pnl > 0 ? 'pos' : (pnl < 0 ? 'neg' : 'muted')}">${pnl !== 0 ? `${pnl > 0 ? '+' : ''}$${fmtNum(pnl, 4)}` : '--'}</td>
+            <td class="mono muted">#${escapeHtml(tr.trade_id)}<div style="font-size:0.7rem;">Ord #${escapeHtml(tr.order_id || '--')}</div></td>
+        </tr>`;
+    }).join('') || `<tr><td colspan="9" class="muted">${t('当前筛选条件下暂无交易所成交记录。', 'No exchange trade fills found matching current filter.')}</td></tr>`);
 }
 
 function renderDeskInstances(instances) {

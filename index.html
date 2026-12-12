@@ -103,6 +103,10 @@
                             <span class="nav-group-chevron" aria-hidden="true">▸</span>
                         </button>
                         <div class="nav-sublist">
+                            <button type="button" class="nav-sub-btn" data-view="desk-exchange-ledger" onclick="switchView('desk-exchange-ledger')">
+                                <span data-i18n="dnav_exchange_ledger">交易所订单与仓位</span>
+                                <span id="desk-badge-ex-ledger" class="nav-count">0</span>
+                            </button>
                             <button type="button" class="nav-sub-btn" data-view="desk-derivatives" onclick="switchView('desk-derivatives')">
                                 <span data-i18n="dnav_derivatives">期现对冲持仓</span>
                                 <span id="badge-positions" class="nav-count">0</span>
@@ -367,8 +371,11 @@
 
                         <div class="panel">
                             <div class="panel-header">
-                                <span class="panel-title">实盘对冲持仓明细（只读）</span>
-                                <span id="desk-live-pos-meta" class="panel-meta">0 个在途仓位</span>
+                                <div>
+                                    <span class="panel-title">实盘对冲持仓明细（含交易所真实同步合约仓位）</span>
+                                    <span id="desk-live-pos-meta" class="panel-meta" style="margin-left:8px;">0 个在途仓位</span>
+                                </div>
+                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-exchange-ledger')">查看全部交易所订单与仓位 →</button>
                             </div>
                             <div class="panel-body flush table-scroll">
                                 <table>
@@ -560,6 +567,138 @@
                                 <thead><tr><th>连接分片编号</th><th>所属交易所</th><th>连接负载占比</th><th class="num">已承载频道 / 单连接上限</th><th class="num">预估实时带宽</th><th>当前承载频道示例</th></tr></thead>
                                 <tbody id="ws-shards-tbody"></tbody>
                             </table>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- 2.0 持仓与账单 -> 交易所订单与仓位（只读观测各交易所真实委托单、成交明细与合约仓位） -->
+                <section id="view-desk-exchange-ledger" class="view-pane">
+                    <div style="display:flex;flex-direction:column;gap:20px;">
+                        <div class="kpi-strip-4">
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">交易所实时合约仓位</span></div>
+                                <div id="desk-exl-pos-cnt" class="kpi-value">0 个</div>
+                                <div id="desk-exl-pos-notional" class="kpi-sub">总名义持仓敞口: $0.00</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">未实现浮动净盈亏</span></div>
+                                <div id="desk-exl-upnl" class="kpi-value">+$0.0000</div>
+                                <div id="desk-exl-sync-time" class="kpi-sub">最近同步时间: --</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">当前挂单 / 历史委托</span></div>
+                                <div id="desk-exl-orders-cnt" class="kpi-value">0 / 0</div>
+                                <div class="kpi-sub">只读同步挂单、成交、撤单与拒单</div>
+                            </div>
+                            <div class="kpi-card">
+                                <div class="kpi-top"><span class="kpi-label">真实成交笔数 / 平仓盈亏</span></div>
+                                <div id="desk-exl-trades-cnt" class="kpi-value">0 笔</div>
+                                <div id="desk-exl-fees-sub" class="kpi-sub">累计手续费: $0.0000</div>
+                            </div>
+                        </div>
+
+                        <div class="panel">
+                            <div class="toolbar">
+                                <div class="toolbar-left" style="flex-wrap:wrap;gap:8px;">
+                                    <div id="desk-exl-seg" class="inline-seg" role="tablist" aria-label="交易所账本模块筛选">
+                                        <button type="button" class="active" data-sec="all" onclick="setDeskLedgerSection('all')">全部模块</button>
+                                        <button type="button" data-sec="positions" onclick="setDeskLedgerSection('positions')">实时仓位</button>
+                                        <button type="button" data-sec="orders" onclick="setDeskLedgerSection('orders')">委托订单</button>
+                                        <button type="button" data-sec="trades" onclick="setDeskLedgerSection('trades')">成交记录</button>
+                                    </div>
+                                    <select id="desk-exl-venue" class="role-select" onchange="onDeskLedgerFilterChange()">
+                                        <option value="all">全部交易所</option>
+                                        <option value="binance">Binance</option>
+                                        <option value="hyperliquid">Hyperliquid</option>
+                                        <option value="okx">OKX</option>
+                                        <option value="bybit">Bybit</option>
+                                        <option value="astralx">AstralX</option>
+                                        <option value="hotcoin">Hotcoin</option>
+                                    </select>
+                                    <select id="desk-exl-order-status" class="role-select" onchange="onDeskLedgerFilterChange()">
+                                        <option value="all">全部订单状态</option>
+                                        <option value="open">仅当前挂单</option>
+                                        <option value="filled">已成交</option>
+                                        <option value="canceled">已撤单 / 拒单</option>
+                                    </select>
+                                    <input id="desk-exl-search" class="search-input" type="search" placeholder="搜索币对或订单号..." oninput="onDeskLedgerFilterChange()" />
+                                </div>
+                            </div>
+                            <div id="desk-exl-status-pills" class="toolbar" style="border-bottom:0;display:flex;flex-wrap:wrap;gap:6px;"></div>
+                        </div>
+
+                        <div id="desk-exl-panel-positions" class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">交易所实时合约仓位（只读同步）</span>
+                                <span id="desk-exl-pos-meta" class="panel-meta">0 个在途仓位</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>交易所</th>
+                                            <th>币对 / 保证金模式</th>
+                                            <th>方向 / 杠杆</th>
+                                            <th class="num">持仓数量 (名义价值)</th>
+                                            <th class="num">开仓均价 → 标记价</th>
+                                            <th class="num">强平参考价</th>
+                                            <th class="num">累计资金费</th>
+                                            <th class="num">未实现净盈亏</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="desk-exl-positions-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="desk-exl-panel-orders" class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">交易所委托订单记录（当前挂单 + 历史委托）</span>
+                                <span id="desk-exl-orders-meta" class="panel-meta">0 笔委托单</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>更新时间</th>
+                                            <th>交易所 / 市场</th>
+                                            <th>币对</th>
+                                            <th>方向 / 类型</th>
+                                            <th class="num">委托价 / 成交均价</th>
+                                            <th class="num">已成 / 委托数量</th>
+                                            <th class="num">名义金额</th>
+                                            <th>交易所订单号 / 来源</th>
+                                            <th>状态</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="desk-exl-orders-tbody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div id="desk-exl-panel-trades" class="panel">
+                            <div class="panel-header">
+                                <span class="panel-title">交易所真实撮合成交记录（只读）</span>
+                                <span id="desk-exl-trades-meta" class="panel-meta">0 笔成交明细</span>
+                            </div>
+                            <div class="panel-body flush table-scroll">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>成交时间</th>
+                                            <th>交易所 / 市场</th>
+                                            <th>币对</th>
+                                            <th>方向 / 角色</th>
+                                            <th class="num">成交价 × 成交数量</th>
+                                            <th class="num">成交金额</th>
+                                            <th class="num">手续费</th>
+                                            <th class="num">交易所平仓盈亏</th>
+                                            <th>成交号 / 订单号</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="desk-exl-trades-tbody"></tbody>
+                                </table>
+                            </div>
                         </div>
                     </div>
                 </section>
@@ -904,6 +1043,6 @@
 
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js?v=6.3"></script>
+    <script src="/desk.js?v=6.4"></script>
 </body>
 </html>

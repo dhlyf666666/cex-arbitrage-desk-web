@@ -1305,6 +1305,7 @@ function updateDeskUserPill() {
     const pill = document.getElementById('auth-user-pill');
     if (pill) {
         pill.textContent = `${currentUser.username} · ${roleDisplayLabel(currentUser.role)}`;
+        setText('menu-account-name', pill.textContent);
     }
 }
 
@@ -1319,7 +1320,7 @@ async function deskFetch(url, options = {}) {
     const res = await fetch(targetUrl, Object.assign({}, options, { headers }));
     const data = await res.json().catch(() => ({}));
 
-    if (res.status === 401 && !url.endsWith('/api/desk/auth/login')) {
+    if (res.status === 401 && !url.endsWith('/api/desk/auth/login') && !url.includes('/api/desk/auth/passkey/login/')) {
         sessionToken = '';
         currentUser = null;
         localStorage.removeItem(DESK_SESSION_STORAGE_KEY);
@@ -1331,6 +1332,260 @@ async function deskFetch(url, options = {}) {
         throw new Error(data.error || data.message || `HTTP Error (${res.status})`);
     }
     return data;
+}
+
+/**
+ * Base64URL 字符串解码为 Uint8Array（供 WebAuthn API 使用）。
+ * @param {string} b64url Base64URL 编码文本
+ * @returns {Uint8Array}
+ */
+function b64urlToBytes(b64url) {
+    const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+    const std = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+    const bin = atob(std);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) out[i] = bin.charCodeAt(i);
+    return out;
+}
+
+/**
+ * ArrayBuffer 或 Uint8Array 编码为无填充 Base64URL 字符串。
+ * @param {ArrayBuffer|Uint8Array} buf 二进制数据
+ * @returns {string}
+ */
+function bytesToB64url(buf) {
+    const bytes = buf instanceof Uint8Array ? buf : new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+/**
+ * 在观测端登录卡片顶部统一展示经过网络与混合内容诊断的错误信息。
+ * @param {unknown} err 捕获的异常对象
+ */
+function renderDeskLoginError(err) {
+    const errBox = document.getElementById('login-error');
+    if (!errBox) return;
+    const rawMsg = String(err?.message || err || '');
+    const isNetErr = /failed to fetch|networkerror|load failed/i.test(rawMsg);
+    const isMixedContent = window.location.protocol === 'https:' && /^http:\/\//i.test(deskApiOrigin);
+    let friendlyMsg = rawMsg;
+    if (isNetErr && isMixedContent) {
+        friendlyMsg = t(
+            `浏览器安全策略拦截：当前前端为 HTTPS（如 Vercel），无法直连明文 HTTP 后端 (${deskApiOrigin})，请将后端地址配置为 https:// 域名`,
+            `Mixed Content blocked: HTTPS frontend cannot call plain HTTP backend (${deskApiOrigin}); please configure an https:// backend URL`
+        );
+    } else if (isNetErr) {
+        friendlyMsg = t(
+            `无法连接只读观测网关 ${deskApiOrigin}（请确认 arb-desk-api 服务已启动且网络可达）`,
+            `Cannot reach Desk-API ${deskApiOrigin} (verify arb-desk-api is running and reachable)`
+        );
+    }
+    errBox.textContent = friendlyMsg;
+    errBox.classList.remove('hidden');
+}
+
+/**
+ * 使用设备 Passkey 免输密码登录只读观测台（支持未填账号一键登录）。
+ */
+async function submitDeskPasskeyLogin() {
+    const errBox = document.getElementById('login-error');
+    const btn = document.getElementById('btn-passkey-login');
+    if (errBox) errBox.classList.add('hidden');
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+        renderDeskLoginError(new Error(t('当前浏览器或环境不支持 Passkey（需 HTTPS 或 localhost）', 'Passkey is not supported in this browser or context')));
+        return;
+    }
+    const username = (document.getElementById('login-username')?.value || '').trim();
+    if (btn) btn.disabled = true;
+
+    try {
+        const optRes = await fetch(`${deskApiOrigin}/api/desk/auth/passkey/login/options`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: username || null, rp_id: window.location.hostname })
+        });
+        const optData = await optRes.json().catch(() => ({}));
+        if (!optRes.ok || !optData.ok || !optData.publicKey) {
+            throw new Error(optData.error || `Passkey challenge failed (HTTP ${optRes.status})`);
+        }
+        const pk = optData.publicKey;
+        const assertion = await navigator.credentials.get({
+            publicKey: {
+                challenge: b64urlToBytes(pk.challenge),
+                rpId: pk.rpId,
+                timeout: pk.timeout || 120000,
+                userVerification: pk.userVerification || 'required',
+                allowCredentials: (pk.allowCredentials || []).map(c => ({
+                    type: c.type || 'public-key',
+                    id: b64urlToBytes(c.id)
+                }))
+            }
+        });
+        if (!assertion || !assertion.response) {
+            throw new Error(t('已取消 Passkey 验证', 'Passkey verification cancelled'));
+        }
+        const verifyRes = await fetch(`${deskApiOrigin}/api/desk/auth/passkey/login/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                challenge_id: optData.challenge_id,
+                credential_id: bytesToB64url(assertion.rawId),
+                client_data_json: bytesToB64url(assertion.response.clientDataJSON),
+                authenticator_data: bytesToB64url(assertion.response.authenticatorData),
+                signature: bytesToB64url(assertion.response.signature)
+            })
+        });
+        const data = await verifyRes.json().catch(() => ({}));
+        if (!verifyRes.ok || !data.ok || !data.session?.token) {
+            throw new Error(data.error || `Passkey authentication failed (HTTP ${verifyRes.status})`);
+        }
+        sessionToken = data.session.token;
+        localStorage.setItem(DESK_SESSION_STORAGE_KEY, sessionToken);
+        const pwdEl = document.getElementById('login-password');
+        if (pwdEl) pwdEl.value = '';
+        enterAuthenticatedDesk(data.session);
+        await loadInitialDeskState();
+        showToast(t(
+            `已通过 Passkey 进入只读实时观测台：${data.session.display_name}`,
+            `Signed into Read-Only Observation Desk via Passkey: ${data.session.display_name}`
+        ));
+    } catch (err) {
+        if (err?.name === 'NotAllowedError') {
+            renderDeskLoginError(new Error(t('Passkey 验证已取消或超时，请重试', 'Passkey prompt was cancelled or timed out')));
+        } else {
+            renderDeskLoginError(err);
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+/**
+ * 打开当前观测账号的 Passkey 通行密钥管理弹窗并加载设备列表。
+ */
+async function openPasskeyModal() {
+    const labelEl = document.getElementById('passkey-device-label');
+    if (labelEl) labelEl.value = '';
+    openModal('modal-passkeys');
+    await refreshPasskeyList();
+}
+
+/**
+ * 拉取并渲染当前观测账号已绑定的 Passkey 设备列表。
+ */
+async function refreshPasskeyList() {
+    const wrap = document.getElementById('passkey-list-wrap');
+    if (!wrap) return;
+    wrap.innerHTML = `<div class="muted" style="font-size:var(--text-footnote);">${t('加载中...', 'Loading...')}</div>`;
+    try {
+        const r = await apiFetch('/api/desk/auth/passkey/list');
+        const list = Array.isArray(r.passkeys) ? r.passkeys : [];
+        if (!list.length) {
+            wrap.innerHTML = `<div class="muted" style="font-size:var(--text-footnote);">${t('暂未绑定 Passkey 设备，点击上方按钮即可绑定当前设备。', 'No Passkeys bound yet.')}</div>`;
+            return;
+        }
+        wrap.innerHTML = list.map(pk => {
+            const created = pk.created_at_ms ? new Date(pk.created_at_ms).toLocaleString() : '--';
+            const lastUsed = pk.last_used_ms ? new Date(pk.last_used_ms).toLocaleString() : t('尚未使用', 'Never used');
+            const safeId = escapeHtml(pk.credential_id || '');
+            return `<div class="passkey-row">
+                <div class="passkey-meta">
+                    <span class="passkey-label">${escapeHtml(pk.label || 'Passkey')}</span>
+                    <span class="passkey-sub mono">${escapeHtml(pk.rp_id || '')} · ${t('绑定', 'Bound')}: ${escapeHtml(created)} · ${t('最近使用', 'Last used')}: ${escapeHtml(lastUsed)}</span>
+                </div>
+                <button type="button" class="btn btn-xs btn-danger" onclick="deletePasskey('${safeId}')">${t('解绑', 'Remove')}</button>
+            </div>`;
+        }).join('');
+    } catch (e) {
+        wrap.innerHTML = `<div class="muted" style="color:var(--signal-neg-text);font-size:var(--text-footnote);">${escapeHtml(e.message || 'Load failed')}</div>`;
+    }
+}
+
+/**
+ * 为当前已登录观测账号绑定当前设备的 Passkey（WebAuthn ES256）。
+ */
+async function registerNewPasskey() {
+    if (!window.PublicKeyCredential || !navigator.credentials) {
+        showToast(t('当前浏览器或非 HTTPS 环境不支持 Passkey', 'Passkey requires HTTPS and a WebAuthn-capable browser'), true);
+        return;
+    }
+    const btn = document.getElementById('btn-passkey-register');
+    const label = (document.getElementById('passkey-device-label')?.value || '').trim() || (navigator.platform || 'Passkey 设备');
+    if (btn) btn.disabled = true;
+    try {
+        const opt = await apiFetch('/api/desk/auth/passkey/register/options', {
+            method: 'POST',
+            body: JSON.stringify({ rp_id: window.location.hostname })
+        });
+        const pk = opt.publicKey;
+        const cred = await navigator.credentials.create({
+            publicKey: {
+                challenge: b64urlToBytes(pk.challenge),
+                rp: pk.rp,
+                user: {
+                    id: b64urlToBytes(pk.user.id),
+                    name: pk.user.name,
+                    displayName: pk.user.displayName
+                },
+                pubKeyCredParams: pk.pubKeyCredParams,
+                timeout: pk.timeout || 120000,
+                attestation: pk.attestation || 'none',
+                authenticatorSelection: pk.authenticatorSelection,
+                excludeCredentials: (pk.excludeCredentials || []).map(c => ({
+                    type: c.type || 'public-key',
+                    id: b64urlToBytes(c.id)
+                }))
+            }
+        });
+        if (!cred || !cred.response || typeof cred.response.getPublicKey !== 'function') {
+            throw new Error(t('当前浏览器未返回标准 SPKI 公钥，请升级浏览器后重试', 'Browser did not expose standard SPKI public key'));
+        }
+        const spki = cred.response.getPublicKey();
+        const authData = cred.response.getAuthenticatorData();
+        if (!spki || !authData) {
+            throw new Error(t('未能提取 Passkey 公钥数据', 'Failed to extract Passkey public key'));
+        }
+        await apiFetch('/api/desk/auth/passkey/register/verify', {
+            method: 'POST',
+            body: JSON.stringify({
+                challenge_id: opt.challenge_id,
+                label,
+                credential_id: bytesToB64url(cred.rawId),
+                public_key_spki: bytesToB64url(spki),
+                client_data_json: bytesToB64url(cred.response.clientDataJSON),
+                authenticator_data: bytesToB64url(authData)
+            })
+        });
+        const labelEl = document.getElementById('passkey-device-label');
+        if (labelEl) labelEl.value = '';
+        showToast(t('Passkey 绑定成功！下次登录可直接一键验证', 'Passkey bound successfully'));
+        await refreshPasskeyList();
+    } catch (e) {
+        if (e?.name === 'NotAllowedError') {
+            showToast(t('已取消 Passkey 绑定', 'Passkey registration cancelled'), true);
+        } else {
+            showToast(e.message || 'Passkey registration failed', true);
+        }
+    } finally {
+        if (btn) btn.disabled = false;
+    }
+}
+
+/**
+ * 解绑当前观测账号的指定 Passkey 凭据。
+ * @param {string} credentialId Base64URL 编码的凭据 ID
+ */
+async function deletePasskey(credentialId) {
+    if (!credentialId || !confirm(t('确认解绑该 Passkey 设备吗？', 'Remove this Passkey device?'))) return;
+    try {
+        await apiFetch(`/api/desk/auth/passkey/${encodeURIComponent(credentialId)}`, { method: 'DELETE' });
+        showToast(t('Passkey 已解绑', 'Passkey removed'));
+        await refreshPasskeyList();
+    } catch (e) {
+        showToast(e.message, true);
+    }
 }
 
 async function submitDeskLogin(ev) {
@@ -2144,6 +2399,31 @@ function toggleAdminTheme() {
 
 // v4.0 Enterprise Auth & Separated Services Static Translation Patch
 Object.assign(STATIC_TEXT_EN, {
+    '累计净利润 (USD)': 'Net profit (USD)',
+    '策略概况': 'Strategies',
+    '实盘监控 →': 'Live monitor →',
+    'Hyperliquid 金库 (HLP)': 'Hyperliquid vault (HLP)',
+    '页面说明': 'About this page',
+    '系统状态': 'System status',
+    '行情与收益 · 只读观测': 'Read-only markets and returns',
+    '全部模块': 'All',
+    '实时仓位': 'Positions',
+    '委托订单': 'Orders',
+    '成交记录': 'Fills',
+    '全部订单状态': 'All order statuses',
+    '仅当前挂单': 'Open orders',
+    '已撤单 / 拒单': 'Canceled / rejected',
+    '交易所实时合约仓位': 'Open contracts',
+    '未实现浮动净盈亏': 'Unrealized PnL',
+    '当前挂单 / 历史委托': 'Open / total orders',
+    '实盘策略': 'Live strategies',
+    '成交 / 回滚 / 持仓': 'Fills / rollbacks / positions',
+    '累计净盈亏（扣费后）': 'Net realized PnL',
+    '实盘交易所可用资金': 'Live exchange balance',
+    '对冲持仓': 'Hedged positions',
+    '成交与回滚': 'Fills and rollbacks',
+    '交易所账本 →': 'Exchange ledger →',
+    '策略监控': 'Strategy monitor',
     '独立系统管理与调度后台': 'Standalone Admin & Fleet Console',
     '独立只读实时观测终端': 'Standalone Read-Only Observation Desk',
     '登录企业管理后台': 'Sign In to Admin Console',
@@ -2394,6 +2674,7 @@ function updateDeskHeader(viewId) {
  */
 function switchView(viewId) {
     currentView = viewId;
+    document.querySelector('.page-help').open = false;
     const activeGroup = resolveDeskGroupForView(viewId);
 
     document.querySelectorAll('.view-pane').forEach(p => p.classList.remove('active'));
@@ -2444,7 +2725,7 @@ function updateWsBadgeText() {
     if (!badge) return;
     if (wsConnected) {
         badge.className = 'tag tag-positive';
-        badge.innerHTML = `<span class="dot"></span>${t('实时连接正常', 'WS Connected')}`;
+        badge.innerHTML = `<span class="dot"></span>${t('已连接', 'Connected')}`;
     } else if (wsPausedByVisibility) {
         badge.className = 'tag';
         badge.innerHTML = `<span class="dot"></span>${t('后台省流休眠', 'Paused (Hidden)')}`;
@@ -2592,8 +2873,8 @@ function renderGlobalChrome(s) {
     setText('side-uptime', `${st.uptime_secs}s`);
 
     setText('badge-exec-mode', st.execution_mode === 'live'
-        ? t('模式: 实盘交易', 'Mode: Live Exec')
-        : t('模式: 安全模拟盘', 'Mode: Paper Safe'));
+        ? t('实盘交易', 'Live trading')
+        : t('模拟盘', 'Paper trading'));
     setText('badge-feed-mode', st.feed_mode === 'live'
         ? t('行情: 纯实盘WS', 'Feed: Live WS')
         : t('行情: 实盘优先自动混合', 'Feed: Hybrid Live WS'));
@@ -2879,28 +3160,6 @@ function deskStageSortRank(stage) {
 }
 
 /**
- * 在观测台「收益总览」顶部渲染实盘运行提示条，支持一键切到「实盘策略实况」专页。
- * @param {Array<object>} liveList 实盘策略视图列表
- */
-function renderDeskLiveJumpBanner(liveList) {
-    const banner = document.getElementById('desk-live-jump-banner');
-    if (!banner) return;
-    if (!liveList || liveList.length === 0) {
-        banner.style.display = 'none';
-        return;
-    }
-    banner.style.display = 'flex';
-    const names = liveList.map(x => localizeName(x.name)).slice(0, 3).join(' · ');
-    setHtml(banner,
-        `<div>` +
-            `<strong>${t(`当前有 ${liveList.length} 套实盘策略正在运行`, `${liveList.length} Live Strategies Running`)}</strong>` +
-            `<div class="muted" style="font-size:0.8125rem;margin-top:2px;">${escapeHtml(names)}</div>` +
-        `</div>` +
-        `<button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-live-monitor')">${t('查看实盘策略实况 →', 'View Live Strategies →')}</button>`
-    );
-}
-
-/**
  * 格式化单套实盘策略绑定交易所的实时 RTT 延迟胶囊标签。
  * @param {Array} rtts `[exchange, rtt_ms]` 二元组列表
  * @returns {string}
@@ -2926,13 +3185,13 @@ function describeDeskLiveProximity(lv) {
     const minBps = Math.max(0.1, Number(lv.min_net_spread_bps || 8));
     const bestBps = lv.best_candidate_edge_bps != null ? Number(lv.best_candidate_edge_bps) : null;
     const lastBps = lv.last_candidate_edge_bps != null ? Number(lv.last_candidate_edge_bps) : null;
-    const refBps = bestBps != null ? bestBps : (lastBps != null ? lastBps : 0);
+    const refBps = bestBps ?? lastBps ?? 0;
     const pct = Math.max(0, Math.min(100, (Math.max(0, refBps) / minBps) * 100));
     const ready = bestBps != null && bestBps >= minBps;
 
     const topLabel = bestBps != null
         ? t(
-            `峰值净差价 ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps (${lv.best_candidate_symbol || '--'}) / 开单门槛 +${fmtNum(minBps, 2)} bps`,
+            `峰值 ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps · ${lv.best_candidate_symbol || '--'} / 门槛 +${fmtNum(minBps, 2)} bps`,
             `Peak ${bestBps >= 0 ? '+' : ''}${fmtNum(bestBps, 2)} bps (${lv.best_candidate_symbol || '--'}) / Trigger +${fmtNum(minBps, 2)} bps`
         )
         : t(
@@ -2989,66 +3248,78 @@ function renderDeskCandidateMiniRows(cands, minBps) {
 }
 
 /**
- * 渲染观测台单套实盘策略只读诊断卡片。
- * @param {object} lv 单策略运行实况视图
- * @param {boolean} inModal 是否在详情弹窗内渲染
- * @returns {string}
+ * 判断快照中的策略是否启用且未触发独立亏损停机。
+ * @param {object} lv 策略运行快照
+ * @returns {boolean} 当前是否处于运行状态
+ */
+function isStrategyRunning(lv) {
+    return lv.enabled !== false && !lv.loss_guard_tripped;
+}
+
+/**
+ * 生成实盘策略摘要。列表保留运行状态和门槛，展开后显示节点延迟、资金配额与候选价差。
+ * @param {object} lv 实盘策略快照
+ * @param {boolean} inModal 详情窗口直接显示诊断内容
+ * @returns {string} 策略运行卡片 HTML
  */
 function renderDeskSingleLiveCard(lv, inModal = false) {
-    const stCls = lv.stage === 'production_live' ? 'tag-positive' : 'tag-warning';
-    const nodeTxt = lv.assigned_node_id
-        ? `${lv.assigned_node_id}${lv.assigned_region ? ` (${lv.assigned_region})` : ''}`
-        : t('待分配节点', 'Pending Worker');
-    const nodeCls = lv.node_online ? 'tag-positive' : 'tag-warning';
-    const prox = describeDeskLiveProximity(lv);
-    const pnl = Number(lv.realized_pnl_usd || 0);
     const safeId = escapeHtml(lv.instance_id);
-
+    const pnl = Number(lv.realized_pnl_usd || 0);
+    const prox = describeDeskLiveProximity(lv);
+    const stopped = !isStrategyRunning(lv);
+    const status = stopped ? t('已停机', 'Stopped') : t('运行中', 'Running');
+    const stage = lv.stage === 'production_live' ? t('正式实盘', 'Production') : stageLabel(lv.stage);
+    const pending = stopped ? t('已释放租约', 'Lease released') : t('待分配节点', 'Pending worker');
+    const worker = lv.assigned_node_id || pending;
+    const region = lv.assigned_region ? ` · ${lv.assigned_region}` : '';
+    const warning = !stopped && !lv.node_online
+        ? `<span class="tag tag-warning">${lv.assigned_node_id ? t('节点离线', 'Offline') : t('待分配节点', 'Pending worker')}</span>`
+        : '';
+    const info = `<div class="live-diagnostics">
+        <div class="live-node-strip">
+            <span class="mono">${safeId}</span>
+            <span class="mono">${escapeHtml(worker + region)}</span>
+            ${formatDeskMonitorRttPills(lv.venue_rtts_ms)}
+        </div>
+        <div class="live-metrics-grid">
+            <span>${t('单笔 / 配额', 'Order / Cap')} <b>$${fmtNum(lv.order_notional_usd, 0)} / $${fmtNum(lv.allocated_capital_usd, 0)}</b></span>
+            <span>${t('扫描 / 达标', 'Scanned / Hit')} <b>${lv.candidates_scanned_count} / ${lv.qualified_triggers_count}</b></span>
+            <span>${t('监控币对', 'Pairs')} <b>${lv.symbols_count}</b></span>
+        </div>
+        ${stopped ? '' : `<p class="live-proximity-hint">${escapeHtml(prox.hintText)}</p>`}
+        ${inModal ? '' : renderDeskCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
+    </div>`;
     return `<article class="live-strat-card">
         <div class="live-strat-head">
             <div>
-                <div class="live-strat-title">${escapeHtml(localizeName(lv.name))}</div>
-                <div class="live-strat-sub mono">${safeId}</div>
+                <h3 class="live-strat-title">${escapeHtml(localizeName(lv.name))}</h3>
+                <div class="live-stage">
+                    <span class="${stopped ? 'neg' : 'pos'}">${status}</span>
+                    <span>${escapeHtml(stage)}</span>${warning}
+                </div>
             </div>
-            <div class="live-node-strip">
-                <span class="tag ${stCls}">${escapeHtml(stageLabel(lv.stage))}</span>
-                <span class="tag ${nodeCls} mono">${escapeHtml(nodeTxt)}</span>
-                ${formatDeskMonitorRttPills(lv.venue_rtts_ms)}
+            <div class="live-return">
+                <strong class="${pnl >= 0 ? 'pos' : 'neg'}">
+                    <small>${t('净盈亏', 'PnL')}</small> ${pnl >= 0 ? '+' : '-'}$${fmtNum(Math.abs(pnl), 4)}
+                </strong>
+                <span>${t('成交 / 回滚', 'Fills / rollbacks')} ${lv.filled_trades_count} / ${lv.rolled_back_trades_count}</span>
             </div>
         </div>
         <div class="live-proximity-box">
-            <div class="live-proximity-top">
-                <span>${t('距开单门槛实时进度', 'Trigger Threshold Proximity')}</span>
-                <span class="mono ${prox.ready ? 'pos' : 'cyan-text'}">${escapeHtml(prox.topLabel)}</span>
-            </div>
-            <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%;"></div></div>
-            <div class="live-proximity-hint">${escapeHtml(prox.hintText)}</div>
+            <div class="live-proximity-top">${escapeHtml(prox.topLabel)}</div>
+            <div class="live-prog-track"><div class="live-prog-fill ${prox.ready ? 'ready' : ''}" style="width:${prox.pct.toFixed(1)}%"></div></div>
         </div>
-        <div class="live-metrics-grid">
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('单笔 / 总配额', 'Order / Cap')}</div>
-                <div class="live-metric-val mono">$${fmtNum(lv.order_notional_usd, 0)} / $${fmtNum(lv.allocated_capital_usd, 0)}</div>
+        ${inModal ? info : `<div class="live-footer">
+            <details data-strategy="${safeId}">
+                <summary>${t('节点与行情', 'Worker & spreads')}</summary>
+                ${info}
+            </details>
+            <div class="live-actions">
+                <button type="button" class="btn btn-xs btn-tinted" data-id="${safeId}" onclick="openDeskLiveDetailModal(this.dataset.id)">
+                    ${t('策略详情', 'Details')}
+                </button>
             </div>
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('候选扫描 / 达标', 'Scanned / Hit')}</div>
-                <div class="live-metric-val mono">${lv.candidates_scanned_count} / <span class="pos">${lv.qualified_triggers_count}</span></div>
-            </div>
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('实盘成交 / 回滚', 'Filled / Rollback')}</div>
-                <div class="live-metric-val mono">${lv.filled_trades_count} / ${lv.rolled_back_trades_count}</div>
-            </div>
-            <div class="live-metric-cell">
-                <div class="live-metric-lbl">${t('净盈亏 (扣手续费)', 'Realized Net PnL')}</div>
-                <div class="live-metric-val mono ${pnl >= 0 ? 'pos' : 'neg'}">${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</div>
-            </div>
-        </div>
-        <div class="live-cand-box">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-                <strong style="font-size:0.8125rem;">${t(`最近双所候选差价流水（监控 ${lv.symbols_count} 个币对）`, `Recent Candidate Spreads (${lv.symbols_count} Pairs)`)}</strong>
-                ${inModal ? '' : `<button type="button" class="btn btn-xs btn-tinted" onclick="openDeskLiveDetailModal('${safeId}')">${t('展开完整流水', 'Full Stream')}</button>`}
-            </div>
-            ${renderDeskCandidateMiniRows(lv.recent_candidates, Number(lv.min_net_spread_bps || 8))}
-        </div>
+        </div>`}
     </article>`;
 }
 
@@ -3172,6 +3443,29 @@ function renderDeskLivePositionsTable(positions, relevantWallets, exchangeLedger
 }
 
 /**
+ * 实时刷新策略列表时按实例保留已展开的区域和键盘焦点，顺序发生变化时仍对应原策略。
+ * @param {string} id 策略列表容器标识
+ * @param {string} html 最新的策略列表内容
+ */
+function updateStrategyList(id, html) {
+    const list = document.getElementById(id);
+    if (list._prevHtml === html) return;
+    const expanded = new Set(Array.from(list.querySelectorAll('details[open]'), item => item.dataset.strategy));
+    const focused = document.activeElement;
+    const activeRow = focused.closest('article');
+    const owner = activeRow?.querySelector('details[data-strategy]');
+    const command = focused.getAttribute('onclick');
+    setHtml(list, html);
+    for (const item of list.querySelectorAll('details[data-strategy]')) {
+        item.open = expanded.has(item.dataset.strategy);
+        if (item.dataset.strategy !== owner?.dataset.strategy) continue;
+        const controls = item.closest('article').querySelectorAll('summary, button');
+        const target = Array.from(controls).find(control => control.getAttribute('onclick') === command);
+        target?.focus({ preventScroll: true });
+    }
+}
+
+/**
  * 渲染观测台只读「实盘策略实况」页面。
  * @param {object} s 全局只读快照
  */
@@ -3182,12 +3476,11 @@ function renderDeskLiveMonitor(s) {
 
     setText('desk-lm-mode-tag', execModeLive ? t('集群实盘已激活', 'Cluster LIVE') : t('模拟保护中', 'Paper Guard'));
     setClass('desk-lm-mode-tag', `tag ${execModeLive ? 'tag-positive' : 'tag-warning'}`);
-    setText('desk-lm-count', t(`${liveList.length} 套运行中`, `${liveList.length} Active`));
+    const running = liveList.filter(isStrategyRunning).length;
+    setText('desk-lm-count', t(`${running} / ${liveList.length} 运行中`, `${running} / ${liveList.length} active`));
 
     const nodeSet = [...new Set(liveList.map(l => l.assigned_node_id).filter(Boolean))];
-    setText('desk-lm-node-sub', nodeSet.length
-        ? t(`承载节点: ${nodeSet.join(', ')}`, `Workers: ${nodeSet.join(', ')}`)
-        : t('当前无实盘阶段策略', 'No live strategies running'));
+    setText('desk-lm-node-sub', t(`${nodeSet.length} 个执行节点`, `${nodeSet.length} workers`));
 
     const boundExSet = new Set();
     liveList.forEach(l => (l.bound_exchanges || []).forEach(ex => boundExSet.add(ex)));
@@ -3208,12 +3501,12 @@ function renderDeskLiveMonitor(s) {
     const totalFees = liveList.reduce((a, l) => a + Number(l.cumulative_fees_usd || 0), 0);
 
     setText('desk-lm-trades', `${totalFilled} / ${totalRb} / ${posCount}`);
-    setText('desk-lm-cand-sub', t(`累计扫描双所候选差价 ${totalScanned} 次`, `${totalScanned} candidate spreads scanned`));
+    setText('desk-lm-cand-sub', t(`扫描 ${totalScanned} 次`, `${totalScanned} candidate spreads scanned`));
     setText('desk-lm-pnl', `${totalPnl >= 0 ? '+' : ''}$${fmtNum(totalPnl, 4)}`);
     setClass('desk-lm-pnl', `kpi-value ${totalPnl >= 0 ? 'pos' : 'neg'}`);
-    setText('desk-lm-fees-sub', t(`累计交易所手续费: $${fmtNum(totalFees, 4)}`, `Cumulative Exchange Fees: $${fmtNum(totalFees, 4)}`));
+    setText('desk-lm-fees-sub', t(`手续费 $${fmtNum(totalFees, 4)}`, `Cumulative Exchange Fees: $${fmtNum(totalFees, 4)}`));
 
-    setHtml('desk-live-cards-grid', liveList.length
+    updateStrategyList('desk-live-cards-grid', liveList.length
         ? liveList.map(lv => renderDeskSingleLiveCard(lv, false)).join('')
         : `<div class="panel" style="grid-column:1 / -1;"><div class="panel-body muted">${t('当前暂无处于实盘阶段的策略实例。', 'No ProductionLive or CanaryLive strategies active.')}</div></div>`
     );
@@ -3239,7 +3532,9 @@ function renderDeskLiveMergedExecutionsTable(liveList, exchangeLedger) {
         }
     }
     mergedExecs.sort((a, b) => b.ts - a.ts);
-    setHtml('desk-live-execs-tbody', mergedExecs.slice(0, 25).map(row => {
+    const visibleRows = mergedExecs.slice(0, 25);
+    setText('desk-live-exec-meta', t(`最近 ${visibleRows.length} 笔`, `Last ${visibleRows.length} records`));
+    setHtml('desk-live-execs-tbody', visibleRows.map(row => {
         if (row.kind === 'venue_trade') {
             const tr = row.trade;
             const pnl = Number(tr.realized_pnl_usd || 0);
@@ -3277,7 +3572,9 @@ let deskLedgerSection = 'all';
 function setDeskLedgerSection(sec) {
     deskLedgerSection = sec;
     document.querySelectorAll('#desk-exl-seg button[data-sec]').forEach(btn => {
-        btn.classList.toggle('active', btn.getAttribute('data-sec') === sec);
+        const selected = btn.dataset.sec === sec;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
     });
     onDeskLedgerFilterChange();
 }
@@ -3438,31 +3735,41 @@ function renderDeskExchangeTradesRows(trades) {
     }).join('') || `<tr><td colspan="9" class="muted">${t('当前筛选条件下暂无交易所成交记录。', 'No exchange trade fills found matching current filter.')}</td></tr>`);
 }
 
+/**
+ * 按运行阶段渲染收益总览的策略列表，窄屏逐项展示成交与盈亏标签。
+ * @param {Array<object>} instances 策略快照列表
+ */
 function renderDeskInstances(instances) {
-    renderDeskLiveJumpBanner(latestState?.live_strategies || []);
     const sorted = [...instances].sort((a, b) =>
         deskStageSortRank(a.stage) - deskStageSortRank(b.stage) || String(a.instance_id).localeCompare(String(b.instance_id))
     );
     setHtml('desk-instances-tbody', sorted.map(i => {
         const isLive = i.stage === 'production_live' || i.stage === 'canary_live';
-        const stCls = i.stage === 'production_live' ? 'tag-positive' : (i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning');
+        let stCls = i.stage === 'shadow_paper' ? 'tag-cyan' : 'tag-warning';
+        if (i.stage === 'production_live') stCls = 'tag-positive';
         const pnl = Number(i.realized_pnl_usd);
-        const safeName = localizeName(i.name).replace(/'/g, '');
+        const safeName = escapeHtml(localizeName(i.name));
+        const symbols = i.symbols || [];
+        const visible = symbols.slice(0, 6).map(escapeHtml).join(', ');
+        const more = symbols.length > 6 ? ` +${symbols.length - 6}` : '';
         const liveBtn = isLive
-            ? `<button type="button" class="tip-pill-btn" onclick="openDeskLiveDetailModal('${escapeHtml(i.instance_id)}')">${t('查看实况 →', 'Live Detail →')}</button>`
+            ? `<button type="button" class="tip-pill-btn" data-id="${escapeHtml(i.instance_id)}"
+                onclick="openDeskLiveDetailModal(this.dataset.id)">${t('查看实况 →', 'Live Detail →')}</button>`
             : '';
         return `<tr>
             <td>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                    <strong>${escapeHtml(localizeName(i.name))}</strong>
-                    <button class="tip-pill-btn" onclick="openStrategyGuideModal('${escapeHtml(i.archetype)}', '${escapeHtml(safeName)}')">${t('ⓘ 原理', 'ⓘ Guide')}</button>
+                    <strong>${safeName}</strong>
+                    <button class="tip-pill-btn" data-arch="${escapeHtml(i.archetype)}" data-name="${safeName}"
+                        onclick="openStrategyGuideModal(this.dataset.arch, this.dataset.name)">${t('ⓘ 原理', 'ⓘ Guide')}</button>
                     ${liveBtn}
                 </div>
-                <div class="muted">${depthLabel(i.depth_tier)} · ${(i.symbols || []).slice(0, 6).join(', ')}${(i.symbols || []).length > 6 ? ` +${i.symbols.length - 6}` : ''}</div>
+                <div class="muted">${escapeHtml(depthLabel(i.depth_tier))} · ${visible}${more}</div>
             </td>
-            <td><span class="tag ${stCls}">${stageLabel(i.stage)}</span></td>
-            <td class="num">${i.trades_count} / ${i.shadow_signals_count}</td>
-            <td class="num ${pnl >= 0 ? 'pos' : 'neg'}"><strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
+            <td><span class="tag ${stCls}">${escapeHtml(stageLabel(i.stage))}</span></td>
+            <td class="num" data-label="${t('成交 / 试跑', 'Fills / paper')}">${i.trades_count} / ${i.shadow_signals_count}</td>
+            <td class="num ${pnl >= 0 ? 'pos' : 'neg'}" data-label="${t('累计净盈亏', 'Net PnL')}">
+                <strong>${pnl >= 0 ? '+' : ''}$${fmtNum(pnl, 4)}</strong></td>
         </tr>`;
     }).join(''));
 }

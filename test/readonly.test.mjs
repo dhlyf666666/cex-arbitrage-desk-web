@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
@@ -125,5 +126,30 @@ assert.ok(
         && js.includes('DESK_MENU_GROUPS'),
     'Must use 2-level accordion sidebar for page navigation and 1-click segmented tabs for quick filters'
 );
+
+// 同时显示两套策略，验证每套均可查看详情，页面只提供只读操作。
+const cards = { querySelectorAll: () => [] };
+const counter = {};
+const elements = { 'desk-live-cards-grid': cards, 'desk-lm-count': counter };
+const monitor = {
+    URLSearchParams,
+    window: { location: new URL('http://localhost/'), addEventListener() {} },
+    localStorage: { getItem: () => null },
+    document: {
+        activeElement: { closest: () => null, getAttribute: () => null },
+        getElementById: id => elements[id]
+    }
+};
+runInNewContext(js, monitor);
+monitor.renderDeskLiveMonitor({
+    live_strategies: [
+        { instance_id: 'first', name: '策略一', enabled: true },
+        { instance_id: 'second', name: '策略二', enabled: false, loss_guard_tripped: true }
+    ]
+});
+assert.equal(counter.textContent, '1 / 2 运行中');
+assert.equal(cards.innerHTML.match(/openDeskLiveDetailModal\(/g).length, 2);
+assert.match(cards.innerHTML, /<details data-strategy="second">/);
+assert.doesNotMatch(cards.innerHTML, /data-perm|toggleInstanceEnabled|closeInstancePositions|sellInstanceSpot/);
 
 console.log('[PASS] cex-arbitrage-desk-web strict read-only, 6-strategy deployment guides & physical isolation assertions passed.');

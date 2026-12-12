@@ -4,16 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>ArbitrageOS Observation Desk v4.0 — 独立只读实时行情与收益观测终端</title>
-    <link rel="stylesheet" href="/styles.css?v=6.1" />
+    <link rel="stylesheet" href="/styles.css?v=6.6" />
 </head>
 <body>
     <!-- ================= v4.0 Standalone Observation Desk Login Gate ================= -->
     <div id="auth-login-screen" class="auth-login-screen">
         <div class="auth-card">
             <div class="auth-brand-row">
+                <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                        <path d="M7 12h18l-5-5M25 20H7l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
                 <div>
-                    <div class="auth-title">ArbitrageOS Desk <span class="brand-version">v4.0</span></div>
-                    <div class="auth-subtitle">独立只读实时观测与审计终端 · 物理隔离对接 <code>arb-desk-api (:8081)</code></div>
+                    <div class="auth-title">ArbitrageOS Desk</div>
+                    <div class="auth-subtitle">行情与收益 · 只读观测</div>
                 </div>
                 <div>
                     <button type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文界面">EN / 中</button>
@@ -32,6 +35,11 @@
                     <input id="login-password" type="password" autocomplete="current-password" placeholder="请输入登录密码" required />
                 </div>
                 <button id="btn-login-submit" type="submit" class="btn btn-primary auth-submit-btn">登录实时观测台</button>
+                <div class="auth-divider"><span>或</span></div>
+                <button id="btn-passkey-login" type="button" class="btn btn-tinted auth-passkey-btn" onclick="submitDeskPasskeyLogin()">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"/><path d="M10.85 12.15 19 4"/><path d="m18 5 2 2"/><path d="m15 8 2 2"/></svg>
+                    <span>使用 Passkey 一键登录</span>
+                </button>
             </form>
 
             <div class="auth-gateway-row">
@@ -55,11 +63,10 @@
         <aside id="app-sidebar" class="sidebar glass" aria-label="观测端主导航">
             <div>
                 <div class="sidebar-brand">
-                    <div class="brand-title">
-                        <span>ArbitrageOS Desk</span>
-                        <span class="brand-version">v4.0</span>
-                    </div>
-                    <div class="brand-sub">独立只读实时观测终端</div>
+                    <svg class="brand-mark" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                        <path d="M7 12h18l-5-5M25 20H7l5 5" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                    <div class="brand-title">ArbitrageOS <span>Desk</span></div>
                 </div>
 
                 <nav id="nav-desk-menu" class="nav-accordion" aria-label="观测台两级菜单">
@@ -170,11 +177,12 @@
                 </nav>
             </div>
 
-            <div class="sidebar-footer">
+            <details class="sidebar-footer">
+                <summary>系统状态 <span>v4.0</span></summary>
                 <div>配置版本: <span id="side-cfg-ver" class="pos">v1</span> · 只读镜像</div>
                 <div>行情省流: <span id="side-ws-saved" class="cyan-text">0%</span></div>
                 <div>运行时间: <span id="side-uptime">0s</span> · <a id="link-metrics" href="http://127.0.0.1:8081/metrics" target="_blank" rel="noopener noreferrer">/metrics</a></div>
-            </div>
+            </details>
         </aside>
 
         <div class="main-area">
@@ -188,19 +196,24 @@
                 </div>
                 <div class="topbar-controls">
                     <button type="button" class="btn btn-xs btn-tinted" onclick="openStrategyGuideModal('spatial_taker_taker')">ⓘ 策略原理</button>
-                    <button id="btn-lang" type="button" class="btn btn-xs" onclick="toggleLanguage()" aria-label="切换中英文">EN / 中文</button>
                     <details id="topbar-account-menu" class="topbar-menu">
                         <summary aria-label="账户与网关选项">
+                            <svg class="account-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                                <circle cx="12" cy="8" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/>
+                            </svg>
                             <span id="auth-user-pill">auditor · 只读观察员</span>
-                            <span aria-hidden="true">▾</span>
+                            <span class="account-caret" aria-hidden="true">▾</span>
                         </summary>
                         <div class="topbar-menu-popover">
                             <div class="topbar-menu-meta">
+                                <strong id="menu-account-name"></strong>
                                 <span class="tag tag-positive">只读观测隔离实例</span>
                                 <span id="badge-feed-mode" class="tag">行情源: 自动混合</span>
                             </div>
                             <div class="topbar-menu-divider"></div>
+                            <button id="btn-lang" type="button" class="topbar-menu-item" onclick="closeTopbarMenus();toggleLanguage()">中文 / English</button>
                             <button id="badge-api-origin" type="button" class="topbar-menu-item mono" onclick="closeTopbarMenus();configureDeskApiPrompt()">Desk-API: 127.0.0.1:8081</button>
+                            <button type="button" class="topbar-menu-item" onclick="closeTopbarMenus();openPasskeyModal()">Passkey 通行密钥</button>
                             <div class="topbar-menu-divider"></div>
                             <button type="button" class="topbar-menu-item danger" onclick="closeTopbarMenus();logoutDesk()">退出登录</button>
                         </div>
@@ -209,13 +222,12 @@
             </header>
 
             <div id="admin-breadcrumb-bar" class="admin-page-header">
-                <div id="adm-breadcrumb-path" class="breadcrumb">总览与机会 / 收益总览</div>
-                <div class="admin-page-title-row">
-                    <div>
-                        <h1 id="adm-page-title" class="admin-page-title">收益总览</h1>
-                        <p id="adm-page-desc" class="admin-page-desc">总资产受保护净值、扣费后累计落袋净利润与活跃策略实况。</p>
-                    </div>
-                </div>
+                <div id="adm-breadcrumb-path" class="visually-hidden">总览与机会 / 收益总览</div>
+                <h1 id="adm-page-title" class="admin-page-title">收益总览</h1>
+                <details class="page-help">
+                    <summary>页面说明</summary>
+                    <p id="adm-page-desc" class="admin-page-desc">总资产受保护净值、扣费后累计落袋净利润与活跃策略实况。</p>
+                </details>
             </div>
 
             <div id="cb-banner" class="banner">
@@ -225,7 +237,6 @@
             <main class="workspace">
                 <!-- 1.1 总览与机会 -> 收益总览（清爽 4 卡 + 净值曲线与策略实况） -->
                 <section id="view-desk-overview" class="view-pane active">
-                    <div id="desk-live-jump-banner" class="live-summary-banner" style="display:none;margin-bottom:16px;"></div>
                     <div class="kpi-strip-4">
                         <div class="kpi-card">
                             <div class="kpi-top">
@@ -261,18 +272,19 @@
                         </div>
                     </div>
 
-                    <div class="grid-chart">
+                    <div class="panel-stack">
                         <div class="panel">
                             <div class="panel-header">
                                 <div>
-                                    <span class="panel-title">累计净利润增长曲线 (USD)</span>
+                                    <span class="panel-title" id="chart-title">累计净利润 (USD)</span>
                                     <span id="chart-range-meta" class="panel-meta" style="margin-left:8px;"></span>
                                 </div>
                                 <span id="chart-meta" class="panel-meta">0 个采样点</span>
                             </div>
                             <div class="panel-body">
                                 <div class="chart-box">
-                                    <svg id="pnl-svg" viewBox="0 0 640 175" preserveAspectRatio="none" style="width:100%;height:100%;">
+                                    <svg id="pnl-svg" role="img" aria-labelledby="chart-title chart-range-meta chart-meta"
+                                         viewBox="0 0 640 175" preserveAspectRatio="none" style="width:100%;height:100%;">
                                         <defs>
                                             <linearGradient id="pnl-grad" x1="0" y1="0" x2="0" y2="1">
                                                 <stop offset="0%" stop-color="var(--apple-blue)" stop-opacity="0.22" />
@@ -283,7 +295,8 @@
                                         <line x1="0" y1="88" x2="640" y2="88" stroke="var(--chart-grid)" stroke-dasharray="4 4" />
                                         <line x1="0" y1="140" x2="640" y2="140" stroke="var(--chart-grid)" stroke-dasharray="3 3" />
                                         <path id="pnl-area" d="" fill="url(#pnl-grad)" />
-                                        <path id="pnl-line" d="" fill="none" stroke="var(--apple-blue)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                                        <path id="pnl-line" d="" fill="none" stroke="var(--apple-blue)" stroke-width="2.2"
+                                              vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round" />
                                     </svg>
                                 </div>
                             </div>
@@ -291,11 +304,11 @@
 
                         <div class="panel">
                             <div class="panel-header">
-                                <span class="panel-title">运行中的策略实况</span>
-                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-live-monitor')">打开实盘策略实况 →</button>
+                                <span class="panel-title">策略概况</span>
+                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-live-monitor')">实盘监控 →</button>
                             </div>
                             <div class="panel-body flush table-scroll">
-                                <table>
+                                <table class="overview-strategies">
                                     <thead><tr><th>策略名称与覆盖币对</th><th>运行阶段</th><th class="num">成交 / 试跑</th><th class="num">累计净盈亏</th></tr></thead>
                                     <tbody id="desk-instances-tbody"></tbody>
                                 </table>
@@ -303,14 +316,15 @@
                         </div>
                     </div>
 
-                    <div class="panel" id="desk-hlp-vault-panel">
-                        <div class="panel-header">
-                            <div>
-                                <span class="panel-title">Hyperliquid 官方做市金库只读观测 (HLP Vault)</span>
-                                <span id="desk-hlp-mode" class="tag tag-cyan" style="margin-left:8px;">只读快照</span>
-                            </div>
+                    <div class="apple-disclosure" id="desk-hlp-vault-panel">
+                        <summary class="apple-disclosure-summary">
+                            <span class="apple-disclosure-title-wrap">
+                                <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                                Hyperliquid 金库 (HLP)
+                                <span id="desk-hlp-mode" class="tag tag-cyan">只读快照</span>
+                            </span>
                             <span id="desk-hlp-badge" class="tag">无锁仓</span>
-                        </div>
+                        </summary>
                         <div class="panel-body">
                             <div class="kpi-strip-4">
                                 <div class="kpi-card">
@@ -335,17 +349,16 @@
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </details>
                 </section>
 
                 <!-- 1.1b 总览与机会 -> 实盘策略实况（只读穿透每套实盘策略的节点延迟、盘口差价进度、双所资金与成交流水） -->
                 <section id="view-desk-live-monitor" class="view-pane">
-                    <div style="display:flex;flex-direction:column;gap:20px;">
+                    <div class="panel-stack">
                         <div class="kpi-strip-4">
                             <div class="kpi-card">
                                 <div class="kpi-top">
-                                    <span class="kpi-label">运行中实盘策略</span>
-                                    <span id="desk-lm-mode-tag" class="tag tag-positive">实盘只读</span>
+                                    <span class="kpi-label">实盘策略</span>
                                 </div>
                                 <div id="desk-lm-count" class="kpi-value">0 套</div>
                                 <div id="desk-lm-node-sub" class="kpi-sub">等待同步执行节点租约...</div>
@@ -356,26 +369,32 @@
                                 <div id="desk-lm-wallets-sub" class="kpi-sub">按实盘绑定交易所汇总余额</div>
                             </div>
                             <div class="kpi-card">
-                                <div class="kpi-top"><span class="kpi-label">实盘成交 / 回滚 / 持仓</span></div>
+                                <div class="kpi-top"><span class="kpi-label">成交 / 回滚 / 持仓</span></div>
                                 <div id="desk-lm-trades" class="kpi-value">0 / 0 / 0</div>
                                 <div id="desk-lm-cand-sub" class="kpi-sub">累计扫描双所候选差价 0 次</div>
                             </div>
                             <div class="kpi-card">
-                                <div class="kpi-top"><span class="kpi-label">实盘累计扣费净盈亏</span></div>
+                                <div class="kpi-top"><span class="kpi-label">累计净盈亏（扣费后）</span></div>
                                 <div id="desk-lm-pnl" class="kpi-value">+$0.0000</div>
                                 <div id="desk-lm-fees-sub" class="kpi-sub">累计交易所手续费: $0.0000</div>
                             </div>
                         </div>
 
-                        <div id="desk-live-cards-grid" class="live-strat-grid"></div>
+                        <div class="live-board">
+                            <div class="live-board-heading">
+                                <h2 class="panel-title">策略监控</h2>
+                                <span id="desk-lm-mode-tag" class="tag"></span>
+                            </div>
+                            <div id="desk-live-cards-grid" class="live-strat-grid"></div>
+                        </div>
 
                         <div class="panel">
                             <div class="panel-header">
                                 <div>
-                                    <span class="panel-title">实盘对冲持仓明细（含交易所真实同步合约仓位）</span>
+                                    <span class="panel-title">对冲持仓</span>
                                     <span id="desk-live-pos-meta" class="panel-meta" style="margin-left:8px;">0 个在途仓位</span>
                                 </div>
-                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-exchange-ledger')">查看全部交易所订单与仓位 →</button>
+                                <button type="button" class="btn btn-xs btn-tinted" onclick="switchView('desk-exchange-ledger')">交易所账本 →</button>
                             </div>
                             <div class="panel-body flush table-scroll">
                                 <table>
@@ -395,11 +414,14 @@
                             </div>
                         </div>
 
-                        <div class="panel">
-                            <div class="panel-header">
-                                <span class="panel-title">实盘双边成交与回滚流水（只读）</span>
-                                <span class="panel-meta">仅展示正式实盘与小额试跑策略的真实成交回报</span>
-                            </div>
+                        <details class="apple-disclosure">
+                            <summary class="apple-disclosure-summary">
+                                <span class="apple-disclosure-title-wrap">
+                                    <span class="apple-disclosure-chevron" aria-hidden="true">▸</span>
+                                    成交与回滚
+                                </span>
+                                <span id="desk-live-exec-meta" class="panel-meta"></span>
+                            </summary>
                             <div class="panel-body flush table-scroll">
                                 <table>
                                     <thead>
@@ -416,7 +438,7 @@
                                     <tbody id="desk-live-execs-tbody"></tbody>
                                 </table>
                             </div>
-                        </div>
+                        </details>
                     </div>
                 </section>
 
@@ -573,7 +595,7 @@
 
                 <!-- 2.0 持仓与账单 -> 交易所订单与仓位（只读观测各交易所真实委托单、成交明细与合约仓位） -->
                 <section id="view-desk-exchange-ledger" class="view-pane">
-                    <div style="display:flex;flex-direction:column;gap:20px;">
+                    <div class="panel-stack">
                         <div class="kpi-strip-4">
                             <div class="kpi-card">
                                 <div class="kpi-top"><span class="kpi-label">交易所实时合约仓位</span></div>
@@ -600,11 +622,11 @@
                         <div class="panel">
                             <div class="toolbar">
                                 <div class="toolbar-left" style="flex-wrap:wrap;gap:8px;">
-                                    <div id="desk-exl-seg" class="inline-seg" role="tablist" aria-label="交易所账本模块筛选">
-                                        <button type="button" class="active" data-sec="all" onclick="setDeskLedgerSection('all')">全部模块</button>
-                                        <button type="button" data-sec="positions" onclick="setDeskLedgerSection('positions')">实时仓位</button>
-                                        <button type="button" data-sec="orders" onclick="setDeskLedgerSection('orders')">委托订单</button>
-                                        <button type="button" data-sec="trades" onclick="setDeskLedgerSection('trades')">成交记录</button>
+                                    <div id="desk-exl-seg" class="inline-seg" role="group" aria-label="交易所账本模块筛选">
+                                        <button type="button" class="active" data-sec="all" aria-pressed="true" onclick="setDeskLedgerSection('all')">全部模块</button>
+                                        <button type="button" data-sec="positions" aria-pressed="false" onclick="setDeskLedgerSection('positions')">实时仓位</button>
+                                        <button type="button" data-sec="orders" aria-pressed="false" onclick="setDeskLedgerSection('orders')">委托订单</button>
+                                        <button type="button" data-sec="trades" aria-pressed="false" onclick="setDeskLedgerSection('trades')">成交记录</button>
                                     </div>
                                     <select id="desk-exl-venue" class="role-select" onchange="onDeskLedgerFilterChange()">
                                         <option value="all">全部交易所</option>
@@ -624,7 +646,7 @@
                                     <input id="desk-exl-search" class="search-input" type="search" placeholder="搜索币对或订单号..." oninput="onDeskLedgerFilterChange()" />
                                 </div>
                             </div>
-                            <div id="desk-exl-status-pills" class="toolbar" style="border-bottom:0;display:flex;flex-wrap:wrap;gap:6px;"></div>
+                            <div id="desk-exl-status-pills" class="ledger-status"></div>
                         </div>
 
                         <div id="desk-exl-panel-positions" class="panel">
@@ -1041,8 +1063,34 @@
         </div>
     </div>
 
+    <!-- ================= Passkey 通行密钥管理弹窗 ================= -->
+    <div id="modal-passkeys" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-passkeys-title">
+        <div class="modal-card compact">
+            <div class="modal-header glass">
+                <span id="modal-passkeys-title">Passkey 通行密钥管理</span>
+                <button type="button" class="btn btn-xs" onclick="closeModal('modal-passkeys')" aria-label="关闭 Passkey 管理弹窗">关闭</button>
+            </div>
+            <div class="modal-body">
+                <div class="muted" style="font-size:var(--text-footnote);line-height:1.5;">
+                    绑定当前设备的 Touch ID / Face ID 或浏览器通行密钥后，登录观测台时无需输入账号密码。
+                </div>
+                <div class="field" style="margin-top:12px;">
+                    <label for="passkey-device-label">新设备名称（可选）</label>
+                    <input id="passkey-device-label" type="text" maxlength="48" placeholder="例如：MacBook Pro Touch ID" />
+                </div>
+                <div class="form-actions" style="justify-content:flex-start;margin-top:8px;">
+                    <button id="btn-passkey-register" type="button" class="btn btn-primary" onclick="registerNewPasskey()">+ 绑定当前设备 Passkey</button>
+                </div>
+                <div style="margin-top:14px;">
+                    <div class="muted" style="font-size:var(--text-caption-1);font-weight:600;">已绑定的设备列表</div>
+                    <div id="passkey-list-wrap" class="passkey-list"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
     <script src="/runtime-config.js"></script>
-    <script src="/desk.js?v=6.4"></script>
+    <script src="/desk.js?v=6.6"></script>
 </body>
 </html>
